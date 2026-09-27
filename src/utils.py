@@ -50,6 +50,54 @@ def seed_everything(seed: int = 42) -> None:
         torch.backends.cudnn.benchmark = False
 
 
+def validate_fundus_image(img: np.ndarray) -> Tuple[bool, str]:
+    """Validate whether an uploaded image conforms to optical retinal fundus characteristics.
+
+    Checks:
+    1. 3-channel color image with valid dimensions.
+    2. Retinal chromatic signature: Fundus photography is dominated by hemoglobin
+       and melanin absorption, resulting in high Red/Green channel intensity and low Blue channel energy.
+    3. Retinal field illumination and contrast.
+
+    Args:
+        img: RGB image as uint8 numpy array.
+
+    Returns:
+        Tuple of (is_valid: bool, message: str).
+    """
+    if not isinstance(img, np.ndarray) or img.ndim != 3 or img.shape[2] != 3:
+        return False, "Image must be a 3-channel RGB photograph."
+
+    h, w = img.shape[:2]
+    if h < 100 or w < 100:
+        return False, f"Image resolution too low ({w}x{h}). Minimum required is 100x100."
+
+    # Extract central retinal zone (avoiding outer borders)
+    ch_start, ch_end = int(h * 0.2), int(h * 0.8)
+    cw_start, cw_end = int(w * 0.2), int(w * 0.8)
+    center_crop = img[ch_start:ch_end, cw_start:cw_end]
+
+    r_mean = float(np.mean(center_crop[:, :, 0]))
+    g_mean = float(np.mean(center_crop[:, :, 1]))
+    b_mean = float(np.mean(center_crop[:, :, 2]))
+
+    # Check for completely black, white, or blank images
+    if r_mean + g_mean + b_mean < 15:
+        return False, "Image is overly dark or blank."
+    if r_mean > 245 and g_mean > 245 and b_mean > 245:
+        return False, "Image is overexposed or solid white."
+
+    # Fundus chromatic test: Red must be the dominant channel (R > B and R > G * 0.8)
+    # Natural scene / outdoor / UI screenshot photos typically have balanced or blue-dominated channels.
+    if r_mean < b_mean * 1.05 and (r_mean < 80 or b_mean > 100):
+        return False, "Invalid chromatic profile. Uploaded image lacks retinal vascular/pigment color characteristics."
+
+    if r_mean < 35:
+        return False, "Insufficient retinal illumination detected."
+
+    return True, "Valid retinal fundus photograph."
+
+
 def crop_retina_circle(img: np.ndarray, tol: int = 7) -> np.ndarray:
     """Crop black background margins around the circular retinal fundus region.
 

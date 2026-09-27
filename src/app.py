@@ -25,7 +25,12 @@ import torch
 
 from src.dataset import get_transforms
 from src.gradcam import RetinaGradCAM
-from src.model import build_model
+from src.lesion_localization import (
+    extract_lesion_candidates,
+    generate_fused_cam,
+    overlay_lesion_detections,
+)
+from src.model import MultiTaskHeadWrapper, build_model
 from src.utils import (
     DR_CLASSES,
     DME_CLASSES,
@@ -33,6 +38,7 @@ from src.utils import (
     crop_retina_circle,
     get_clinical_assessment,
     preprocess_fundus_image,
+    validate_fundus_image,
 )
 
 # Set page config
@@ -191,6 +197,19 @@ def main():
         st.info("👈 Please upload a retinal fundus image or select a sample from the sidebar to begin.")
         return
 
+    # Retinal Fundus Validity Gate (OOD detection)
+    is_valid_fundus, validation_msg = validate_fundus_image(image_rgb)
+    if not is_valid_fundus:
+        st.error(f"⚠️ **Invalid Image Detected:** {validation_msg}")
+        st.warning(
+            "The uploaded image does not match the optical characteristics of a color retinal fundus photograph. "
+            "Please provide a standard dilated fundus camera image to perform automated DR/DME diagnosis."
+        )
+        with col1:
+            st.subheader("📷 Uploaded Image")
+            st.image(image_rgb, caption=f"Non-Fundus Input: {image_title}", use_container_width=True)
+        return
+
     with col1:
         st.subheader("📷 Input Retinal Fundus")
         st.image(image_rgb, caption=f"Original: {image_title}", use_container_width=True)
@@ -267,49 +286,160 @@ def main():
         for rec in assessment["recommendations"]:
             st.markdown(f"- {rec}")
 
-    # Explainability Section
+    # Explainability & Lesion Localization Suite
     st.markdown("---")
-    st.subheader("🔍 Lesion-Aware Explainability (Grad-CAM)")
-    st.markdown(
-        "Grad-CAM localizes the specific retinal morphological features (microaneurysms, hemorrhages, hard exudates) "
-        "that drive the neural network's predictions for each task."
-    )
+    st.subheader("🔍 Explainable AI & Lesion Localization Suite")
 
-    cam_results = gradcam.generate_explanation(
-        input_tensor=input_tensor,
-        original_rgb=cv2.resize(image_rgb, (224, 224)),
-        dr_class=pred_dr,
-        dme_class=1,
-    )
+    tab_gradcam, tab_lesions = st.tabs([
+        "🔥 Standard Grad-CAM Heatmaps",
+        "🎯 Weakly-Supervised Lesion Detection (Bounding Boxes & CCA)",
+    ])
 
-    cam_col1, cam_col2, cam_col3 = st.columns(3)
-    with cam_col1:
-        st.image(cv2.resize(image_rgb, (224, 224)), caption="Target Fundus Image", use_container_width=True)
-    with cam_col2:
-        st.image(cam_results["dr_overlay"], caption=f"DR Focus: {DR_CLASSES[pred_dr]} (Grade {pred_dr})", use_container_width=True)
-    with cam_col3:
-        st.image(cam_results["dme_overlay"], caption=f"DME Focus: {DME_CLASSES[pred_dme]} (Macula)", use_container_width=True)
+    with tab_gradcam:
+        st.markdown(
+            "Baseline Grad-CAM identifies the broad spatial regions influencing multi-task predictions "
+            "for Diabetic Retinopathy severity and Diabetic Macular Edema."
+        )
 
-    # Grad-CAM Visual Heatmap Legend
-    st.markdown("##### 🎨 Grad-CAM Activation Heatmap Legend")
-    st.markdown(
-        """
-        <div style="background: linear-gradient(to right, #000080 0%, #0000FF 20%, #00FFFF 40%, #00FF00 60%, #FFFF00 80%, #FF0000 100%); height: 18px; border-radius: 9px; margin-top: 8px; margin-bottom: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);"></div>
-        <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #4A5568;">
-            <span>0.0 (Baseline / Normal Retina)</span>
-            <span>0.25 (Vessel Context)</span>
-            <span>0.50 (Moderate Activation)</span>
-            <span>0.75 (High Attention)</span>
-            <span>1.0 (Critical Lesion Hotspot)</span>
-        </div>
-        <div style="display: flex; gap: 20px; margin-top: 10px; font-size: 12px; flex-wrap: wrap;">
-            <div><span style="color:#FF0000; font-weight:bold;">● Red / Orange</span>: Critical Pathological Hotspots (Microaneurysms, Hemorrhages, Hard Exudates, or Foveal Fluid).</div>
-            <div><span style="color:#D69E2E; font-weight:bold;">● Yellow / Green</span>: Perilesional transition zones and secondary vascular features.</div>
-            <div><span style="color:#3182CE; font-weight:bold;">● Blue / Navy</span>: Normal retinal parenchyma with minimal diagnostic contribution.</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        cam_results = gradcam.generate_explanation(
+            input_tensor=input_tensor,
+            original_rgb=cv2.resize(image_rgb, (224, 224)),
+            dr_class=pred_dr,
+            dme_class=1,
+        )
+
+        cam_col1, cam_col2, cam_col3 = st.columns(3)
+        with cam_col1:
+            st.image(cv2.resize(image_rgb, (224, 224)), caption="Target Fundus Image", use_container_width=True)
+        with cam_col2:
+            st.image(cam_results["dr_overlay"], caption=f"DR Focus: {DR_CLASSES[pred_dr]} (Grade {pred_dr})", use_container_width=True)
+        with cam_col3:
+            st.image(cam_results["dme_overlay"], caption=f"DME Focus: {DME_CLASSES[pred_dme]} (Macula)", use_container_width=True)
+
+        # Grad-CAM Visual Heatmap Legend
+        st.markdown("##### 🎨 Grad-CAM Activation Heatmap Legend")
+        st.markdown(
+            """
+            <div style="background: linear-gradient(to right, #000080 0%, #0000FF 20%, #00FFFF 40%, #00FF00 60%, #FFFF00 80%, #FF0000 100%); height: 18px; border-radius: 9px; margin-top: 8px; margin-bottom: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);"></div>
+            <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #4A5568;">
+                <span>0.0 (Baseline / Normal Retina)</span>
+                <span>0.25 (Vessel Context)</span>
+                <span>0.50 (Moderate Activation)</span>
+                <span>0.75 (High Attention)</span>
+                <span>1.0 (Critical Lesion Hotspot)</span>
+            </div>
+            <div style="display: flex; gap: 20px; margin-top: 10px; font-size: 12px; flex-wrap: wrap;">
+                <div><span style="color:#FF0000; font-weight:bold;">● Red / Orange</span>: Critical Pathological Hotspots (Microaneurysms, Hemorrhages, Hard Exudates, or Foveal Fluid).</div>
+                <div><span style="color:#D69E2E; font-weight:bold;">● Yellow / Green</span>: Perilesional transition zones and secondary vascular features.</div>
+                <div><span style="color:#3182CE; font-weight:bold;">● Blue / Navy</span>: Normal retinal parenchyma with minimal diagnostic contribution.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with tab_lesions:
+        st.markdown(
+            "**Multi-Scale Grad-CAM++ with Connected Component Analysis (CCA):** Resolves individual lesion "
+            "candidates (microaneurysms, hemorrhages, hard/soft exudates) by fusing multi-depth convolutional features "
+            "and computing discrete bounding boxes without any pixel-level training labels."
+        )
+
+        orig_h, orig_w = image_rgb.shape[:2]
+        dr_wrapper = MultiTaskHeadWrapper(model, target_task="dr")
+
+        # Generate multi-scale fused Grad-CAM++
+        with st.spinner("Localizing discrete retinal lesions via Multi-Scale Grad-CAM++..."):
+            fused_cam = generate_fused_cam(
+                model=dr_wrapper,
+                input_tensor=input_tensor,
+                target_class=pred_dr,
+                target_size=(orig_h, orig_w),
+                layer_weights=[0.20, 0.30, 0.50],
+            )
+
+            # Segmentation controls
+            lcol_ctrl1, lcol_ctrl2 = st.columns(2)
+            with lcol_ctrl1:
+                min_thresh_input = st.slider(
+                    "Adaptive Activation Cutoff Floor",
+                    min_value=0.10,
+                    max_value=0.50,
+                    value=0.22,
+                    step=0.02,
+                    help="Minimum activation required for a region to be segmented as a lesion candidate.",
+                )
+            with lcol_ctrl2:
+                min_area_input = st.slider(
+                    "Minimum Lesion Area (Pixels)",
+                    min_value=5,
+                    max_value=100,
+                    value=20,
+                    step=5,
+                    help="Filters out single-pixel noise artifacts.",
+                )
+
+            # Extract discrete candidates
+            loc_results = extract_lesion_candidates(
+                fused_cam=fused_cam,
+                min_area=min_area_input,
+                min_threshold=min_thresh_input,
+                apply_circular_mask=True,
+            )
+            detected_lesions = loc_results["lesion_candidates"]
+            num_detected = loc_results["num_lesions"]
+            thresh_val = loc_results["threshold_value"]
+
+            # Visual overlay
+            bbox_overlay = overlay_lesion_detections(
+                rgb_image=image_rgb,
+                lesion_candidates=detected_lesions,
+                fused_cam=fused_cam,
+                alpha=0.30,
+                box_color=(0, 255, 128),
+                centroid_color=(255, 50, 50),
+            )
+
+            lcol1, lcol2, lcol3 = st.columns(3)
+            with lcol1:
+                st.image(image_rgb, caption=f"Original Input ({orig_w}x{orig_h})", use_container_width=True)
+            with lcol2:
+                st.image(cv2.resize(fused_cam, (orig_w, orig_h)), caption="Fused Grad-CAM++ Activation Map", use_container_width=True)
+            with lcol3:
+                st.image(bbox_overlay, caption=f"Detected Lesions ({num_detected} Blobs with BBoxes)", use_container_width=True)
+
+            # Metric badges for lesion localization
+            l_mcol1, l_mcol2, l_mcol3, l_mcol4 = st.columns(4)
+            with l_mcol1:
+                st.metric("Detected Lesions", f"{num_detected} Blobs")
+            with l_mcol2:
+                st.metric("Otsu Threshold", f"{thresh_val:.3f}")
+            with l_mcol3:
+                total_lesion_area = sum(c["area"] for c in detected_lesions)
+                st.metric("Total Lesion Area", f"{total_lesion_area:,} px")
+            with l_mcol4:
+                peak_act = max((c["max_activation"] for c in detected_lesions), default=0.0)
+                st.metric("Peak Lesion Attention", f"{peak_act * 100:.1f}%")
+
+            # Structured Candidate Inventory Table
+            if detected_lesions:
+                st.markdown("#### 📋 Discrete Lesion Inventory")
+                table_rows = []
+                for c in detected_lesions:
+                    x, y, bw, bh = c["bounding_box"]
+                    cx, cy = c["centroid"]
+                    table_rows.append({
+                        "Lesion #": f"#{c['lesion_id']}",
+                        "Centroid (X, Y)": f"({int(cx)}, {int(cy)})",
+                        "Bounding Box (X, Y, W, H)": f"({x}, {y}, {bw}, {bh})",
+                        "Area (pixels)": f"{c['area']:,}",
+                        "Peak Activation": f"{c['max_activation'] * 100:.1f}%",
+                        "Mean Activation": f"{c['mean_activation'] * 100:.1f}%",
+                    })
+
+                df_lesions = pd.DataFrame(table_rows)
+                st.dataframe(df_lesions, use_container_width=True, hide_index=True)
+            else:
+                st.info("No significant lesion clusters detected above the activation threshold.")
 
 
 if __name__ == "__main__":
