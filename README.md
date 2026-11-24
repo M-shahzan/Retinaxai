@@ -205,20 +205,32 @@ Grad-CAM multi-panel visual saved in `outputs/gradcam_samples/IDRiD_001_gradcam.
 
 ---
 
-### 3. Interactive Clinical Web App (`src/app.py`)
+### 3. Clinical Medical Imaging Workstation (`src/server.py` & `src/web/`)
 
-Launch the Streamlit doctor-facing decision-support application:
+Launch the medical workstation web application:
+```powershell
+python src/server.py
+```
+*Accessible at `http://localhost:5000`*
+
+Features:
+- **Medical Imaging Viewport**: High-resolution zoom, pan, fit-to-screen, and split-comparison tools.
+- **Multi-Layer Diagnostic Selector**: Real-time switching between Raw Fundus, CLAHE Contrast-Enhanced, Ben Graham Color Normalization, DR Grad-CAM, DME Grad-CAM, Multi-Scale Fused CAM++, and Discrete Lesion Bounding Boxes.
+- **Precision Opacity Blend Slider**: Dynamic alpha blending of activation heatmaps directly onto retinal parenchyma.
+- **Multilingual Localization & RTL Support**: Native instant localization across 6 languages (English, Hindi, Nepali, Tamil, Arabic, Urdu) with full bidirectional layout mirroring.
+- **Safety-First Triage Engine**: Policy switching (Screening, Balanced, Specificity) with cumulative referral risk tracking.
+- **Discrete Lesion Quantification**: 8-connected component analysis reporting exact bounding boxes `(X, Y, W, H)`, centroids, pixel areas, and peak attention percentages.
+- **Printable Clinical Ophthalmic Report**: One-click print / PDF export with hospital header, diagnostic breakdown, and specialist signature line.
+
+---
+
+### 4. Alternative / Legacy Streamlit Application (`src/app.py`)
+
+If you prefer the Streamlit dashboard:
 ```powershell
 streamlit run src/app.py
 ```
-
-Features:
-- **Interactive Image Upload**: Drag-and-drop any `.jpg`, `.png`, or `.tif` fundus image
-- **Pre-loaded Sample Selector**: Choose from sample fundus images in `data/raw/images/`
-- **Dynamic Preprocessing Comparison**: Inspect raw vs. Ben Graham normalized vs. CLAHE-enhanced views
-- **Multi-Task Diagnostic Gauges**: DR severity progress bar, DME probability indicator, and color-coded Triage Risk Badge
-- **Interactive Grad-CAM Heatmaps**: Dual side-by-side heatmaps localizing lesions for DR and DME
-- **Printable Clinical Summary**: Generated clinical narrative and patient management recommendations
+*Accessible at `http://localhost:8501`*
 
 ---
 

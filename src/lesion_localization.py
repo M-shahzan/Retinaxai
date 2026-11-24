@@ -342,58 +342,259 @@ def generate_fused_cam(
     return fused_cam
 
 
+# ============================================================================
+# CLINICAL LESION TAXONOMY & SEVERITY COLOR SYSTEM
+# ============================================================================
+LESION_TAXONOMY: Dict[str, Dict[str, Any]] = {
+    "hard_exudate": {
+        "name": "Hard Exudate",
+        "code": "HEX",
+        "color_rgb": (234, 179, 8),       # Golden Yellow
+        "color_hex": "#eab308",
+        "severity": "High (Macular Threat)",
+        "severity_grade": 3,
+        "description": "Dense, waxy, highly-reflective lipid and lipoprotein precipitates with distinct sharp borders.",
+        "pathophysiology": "Chronic vascular hyperpermeability and breakdown of the inner blood-retinal barrier in the outer plexiform layer.",
+        "vision_threat": "Direct risk of central visual acuity loss if located within 500 µm of the foveal center (Diabetic Macular Edema).",
+        "clinical_action": "Perform high-resolution Optical Coherence Tomography (OCT) to quantify central subfield retinal thickness.",
+    },
+    "hemorrhage": {
+        "name": "Intraretinal Hemorrhage",
+        "code": "HEM",
+        "color_rgb": (239, 68, 68),       # Crimson Red
+        "color_hex": "#ef4444",
+        "severity": "Moderate / High Risk",
+        "severity_grade": 3,
+        "description": "Rupture of decompensated capillaries resulting in intraretinal blood accumulation (dot/blot in deep layers or flame-shaped in nerve fiber layer).",
+        "pathophysiology": "Advanced microvascular leakage and progressive capillary basement membrane breakdown.",
+        "vision_threat": "Indicates active widespread retinal ischemia; multiple hemorrhages across quadrants signify progression toward severe non-proliferative DR.",
+        "clinical_action": "Evaluate multi-quadrant hemorrhage distribution (4-2-1 rule) and schedule 3-4 month dilated fundus follow-up.",
+    },
+    "microaneurysm": {
+        "name": "Microaneurysm",
+        "code": "MA",
+        "color_rgb": (245, 158, 11),      # Amber / Orange
+        "color_hex": "#f59e0b",
+        "severity": "Mild Risk",
+        "severity_grade": 1,
+        "description": "Focal, discrete, punctate dilation of retinal capillary wall appearing as tiny dark-red circular spots.",
+        "pathophysiology": "Loss of intramural pericytes and focal weakening of capillary walls; the hallmark earliest clinical sign of Diabetic Retinopathy.",
+        "vision_threat": "Low immediate vision threat if isolated; serves as a critical prognostic indicator of active diabetic microangiopathy.",
+        "clinical_action": "Optimize systemic glycemic control (HbA1c < 7.0%) and schedule 6-month dilated examination to monitor aneurysm turnover.",
+    },
+    "cotton_wool_spot": {
+        "name": "Cotton Wool Spot",
+        "code": "CWS",
+        "color_rgb": (6, 182, 212),       # Cyan / Ice Blue
+        "color_hex": "#06b6d4",
+        "severity": "Severe Ischemia",
+        "severity_grade": 3,
+        "description": "Fluffy, pale, whitish-gray superficial patch with feathered, ill-defined margins.",
+        "pathophysiology": "Focal arteriolar precapillary occlusion causing interruption of axoplasmic transport (axostasis) within the retinal nerve fiber layer.",
+        "vision_threat": "Marker of significant focal retinal tissue hypoxia and capillary non-perfusion.",
+        "clinical_action": "High-urgency retinal assessment; monitor closely for rapid transition into proliferative disease.",
+    },
+    "neovascularization": {
+        "name": "Neovascular Complex",
+        "code": "NV",
+        "color_rgb": (217, 70, 239),      # Magenta / Purple
+        "color_hex": "#d946ef",
+        "severity": "Critical (Proliferative DR)",
+        "severity_grade": 4,
+        "description": "Abnormal, fragile, tortuous new capillary network on the optic disc (NVD) or retinal surface (NVE).",
+        "pathophysiology": "Severe retinal ischemia triggering massive vascular endothelial growth factor (VEGF) release, driving disordered angiogenesis.",
+        "vision_threat": "Critical risk of catastrophic vitreous hemorrhage, preretinal fibrosis, and tractional retinal detachment.",
+        "clinical_action": "Urgent vitreoretinal referral (< 2 weeks) for Panretinal Photocoagulation (PRP) and intravitreal anti-VEGF injections.",
+    },
+}
+
+
+def compute_retinal_quadrant(cx: float, cy: float, img_w: int, img_h: int) -> str:
+    """Determine the anatomical retinal quadrant of a lesion centroid."""
+    mid_x, mid_y = img_w / 2.0, img_h / 2.0
+    dx, dy = cx - mid_x, cy - mid_y
+    dist_from_center = np.sqrt(dx**2 + dy**2)
+    radius_norm = dist_from_center / (min(img_w, img_h) * 0.48)
+
+    if radius_norm < 0.25:
+        return "Central Macular Subfield (High Sensitivity Zone)"
+    elif dx >= 0 and dy < 0:
+        return "Superior Temporal Quadrant"
+    elif dx < 0 and dy < 0:
+        return "Superior Nasal Quadrant"
+    elif dx >= 0 and dy >= 0:
+        return "Inferior Temporal Quadrant"
+    else:
+        return "Inferior Nasal Quadrant"
+
+
+def classify_and_explain_lesion(
+    roi_rgb: np.ndarray,
+    area_px: int,
+    aspect_ratio: float,
+    circularity: float,
+    peak_activation: float,
+    centroid: Tuple[float, float],
+    img_w: int,
+    img_h: int,
+) -> Dict[str, Any]:
+    """Classify a localized lesion candidate into its clinical subtype and generate medical explanations."""
+    if roi_rgb.size == 0:
+        type_key = "microaneurysm"
+    else:
+        # Convert to HSV and LAB color spaces for optical reflectance analysis
+        hsv = cv2.cvtColor(roi_rgb, cv2.COLOR_RGB2HSV)
+        lab = cv2.cvtColor(roi_rgb, cv2.COLOR_RGB2LAB)
+
+        mean_l = float(np.mean(lab[:, :, 0]))      # Luminance
+        mean_r = float(np.mean(roi_rgb[:, :, 0]))
+        mean_g = float(np.mean(roi_rgb[:, :, 1]))
+        mean_b = float(np.mean(roi_rgb[:, :, 2]))
+        mean_s = float(np.mean(hsv[:, :, 1]))      # Saturation
+
+        quadrant = compute_retinal_quadrant(centroid[0], centroid[1], img_w, img_h)
+
+        # 1. Bright Highly-Reflective Lesions (Hard Exudates vs Cotton Wool Spots)
+        if mean_l > 115 and mean_r > 130 and (mean_r + mean_g) > 230:
+            if mean_s > 60 and mean_r > mean_g * 1.10:
+                type_key = "hard_exudate"
+            else:
+                type_key = "cotton_wool_spot"
+        # 2. Elongated / Tortuous New Vessels (Neovascularization)
+        elif (aspect_ratio > 2.2 or circularity < 0.25) and area_px > 1200 and peak_activation > 0.40:
+            type_key = "neovascularization"
+        # 3. Dark / Hyporeflective Blood Lesions (Microaneurysms vs Hemorrhages)
+        elif area_px < 650 and circularity > 0.45:
+            type_key = "microaneurysm"
+        else:
+            type_key = "hemorrhage"
+
+    tax = LESION_TAXONOMY[type_key]
+    quadrant = compute_retinal_quadrant(centroid[0], centroid[1], img_w, img_h)
+
+    return {
+        "type_key": type_key,
+        "name": tax["name"],
+        "code": tax["code"],
+        "severity": tax["severity"],
+        "severity_grade": tax["severity_grade"],
+        "color_rgb": tax["color_rgb"],
+        "color_hex": tax["color_hex"],
+        "quadrant": quadrant,
+        "description": tax["description"],
+        "pathophysiology": tax["pathophysiology"],
+        "vision_threat": tax["vision_threat"],
+        "clinical_action": tax["clinical_action"],
+    }
+
+
+def extract_retina_tissue_mask(
+    rgb_image: np.ndarray,
+    margin_erode_pct: float = 0.035,
+    min_intensity_threshold: int = 18,
+) -> np.ndarray:
+    """Extract an accurate binary mask of illuminated retinal fundus tissue.
+
+    Eliminates camera housing background, outer black margins, and artificial 
+    high-gradient perimeter transition rings.
+
+    Args:
+        rgb_image: (H, W, 3) uint8 RGB fundus image.
+        margin_erode_pct: Percentage of min(H, W) to erode from the aperture edge.
+        min_intensity_threshold: Grayscale pixel threshold to separate fundus from black margin.
+
+    Returns:
+        (H, W) uint8 binary mask (255 for valid retinal tissue, 0 for outside/background).
+    """
+    h, w = rgb_image.shape[:2]
+    gray = cv2.cvtColor(rgb_image, cv2.COLOR_RGB2GRAY)
+
+    # Threshold dark background
+    _, thresh = cv2.threshold(gray, min_intensity_threshold, 255, cv2.THRESH_BINARY)
+
+    # Isolate largest connected contour (illuminated retina)
+    contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if contours:
+        largest = max(contours, key=cv2.contourArea)
+        mask = np.zeros((h, w), dtype=np.uint8)
+        cv2.drawContours(mask, [largest], -1, 255, thickness=-1)
+    else:
+        # Fallback to centered circle if contour search fails
+        mask = np.zeros((h, w), dtype=np.uint8)
+        cv2.circle(mask, (w // 2, h // 2), int(min(h, w) * 0.45), 255, -1)
+
+    # Erode border margin to completely exclude perimeter artifacts and black background
+    if margin_erode_pct > 0.0:
+        k_size = max(5, int(round(min(h, w) * margin_erode_pct)))
+        if k_size % 2 == 0:
+            k_size += 1
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+        mask = cv2.erode(mask, kernel)
+
+    return mask
+
+
 def extract_lesion_candidates(
     fused_cam: np.ndarray,
+    rgb_image: Optional[np.ndarray] = None,
     min_area: int = 15,
-    max_area_ratio: float = 0.35,
-    min_threshold: float = 0.25,
+    max_area_ratio: float = 0.15,
+    min_threshold: float = 0.22,
+    tissue_mask: Optional[np.ndarray] = None,
     apply_circular_mask: bool = True,
 ) -> Dict[str, Any]:
-    """Segment and extract discrete lesion candidates from a continuous fused CAM.
+    """Segment, classify, and explain all discrete retinal lesion candidates.
 
     Process:
-    1. Per-image adaptive thresholding via Otsu's method on the continuous activation map.
-    2. Enforce a minimum threshold floor (min_threshold) to eliminate background noise in low-activation images.
-    3. Morphological opening/closing to isolate discrete lesion blobs.
-    4. 8-connectivity Connected Component Analysis (CCA) to quantify:
-       - Bounding box (x_min, y_min, width, height)
-       - Centroid coordinate (cx, cy)
-       - Lesion pixel area
-       - Peak & mean activation intensity within each blob.
+    1. Multi-scale fused Grad-CAM++ thresholding with ROI-restricted adaptive Otsu.
+    2. 8-connectivity Connected Component Analysis (CCA) extracting geometry & centroids.
+    3. Strict tissue validation: completely discards any blob outside the true retinal tissue.
+    4. Multi-spectral optical analysis (Luminance, Saturation, Green-channel contrast, Circularity).
+    5. Clinical lesion classification (Hard Exudate, Hemorrhage, Microaneurysm, CWS, Neovascularization).
+    6. Generation of individual pathophysiology and vision threat explanations.
 
     Args:
         fused_cam: 2D float heatmap in range [0, 1] of shape (H, W).
-        min_area: Minimum pixel area to filter out single-pixel noise artifacts.
-        max_area_ratio: Maximum fraction of total image area (filters diffuse background).
+        rgb_image: Original uint8 RGB fundus image of shape (H, W, 3).
+        min_area: Minimum pixel area to filter single-pixel noise.
+        max_area_ratio: Maximum area fraction to filter diffuse background.
         min_threshold: Minimum activation cutoff floor in [0, 1].
-        apply_circular_mask: Whether to mask out rectangular image corners outside the retinal aperture.
+        tissue_mask: Optional precomputed binary tissue mask.
+        apply_circular_mask: Whether to enforce strict tissue masking.
 
     Returns:
-        Dictionary containing:
-        - 'num_lesions': Total count of localized lesion candidates.
-        - 'lesion_candidates': List of candidate metadata dicts.
-        - 'binary_mask': 2D uint8 binary mask (0 or 255).
-        - 'threshold_value': Computed adaptive threshold (in range [0, 1]).
+        Structured dictionary containing lesion count, candidate metadata, explanations, and binary mask.
     """
     h, w = fused_cam.shape[:2]
     total_pixels = h * w
 
-    # Step 1: Scale to uint8 [0, 255] and apply subtle smoothing
-    cam_uint8 = np.uint8(255 * np.clip(fused_cam, 0.0, 1.0))
-
-    if apply_circular_mask:
+    # Step 1: Obtain or compute true illuminated retinal tissue mask
+    if tissue_mask is not None:
+        retina_mask = tissue_mask
+    elif rgb_image is not None and apply_circular_mask:
+        retina_mask = extract_retina_tissue_mask(rgb_image, margin_erode_pct=0.035)
+    else:
         retina_mask = np.zeros((h, w), dtype=np.uint8)
-        cv2.circle(retina_mask, (w // 2, h // 2), int(min(h, w) * 0.48), 255, -1)
+        cv2.circle(retina_mask, (w // 2, h // 2), int(min(h, w) * 0.45), 255, -1)
+
+    # Scale CAM to uint8 [0, 255] and mask strictly to retina
+    cam_uint8 = np.uint8(255 * np.clip(fused_cam, 0.0, 1.0))
+    if apply_circular_mask:
         cam_uint8 = cv2.bitwise_and(cam_uint8, cam_uint8, mask=retina_mask)
 
     blurred = cv2.GaussianBlur(cam_uint8, (3, 3), 0.8)
 
-    # Step 2: Adaptive Otsu Binarization
-    otsu_val, raw_mask = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    
-    # Floor Otsu threshold at min_threshold to avoid over-segmenting normal/low-activation fundus
+    # Step 2: Adaptive Otsu Binarization computed only on inside-retina pixels
+    retina_pixels = blurred[retina_mask > 0]
+    if retina_pixels.size > 0:
+        otsu_val, _ = cv2.threshold(retina_pixels, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    else:
+        otsu_val = int(min_threshold * 255)
+
     effective_thresh = max(otsu_val, int(min_threshold * 255))
     _, binary_mask = cv2.threshold(blurred, effective_thresh, 255, cv2.THRESH_BINARY)
+    if apply_circular_mask:
+        binary_mask = cv2.bitwise_and(binary_mask, binary_mask, mask=retina_mask)
 
     # Step 3: Morphological filtering (remove isolated noise, fill small holes)
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
@@ -406,32 +607,70 @@ def extract_lesion_candidates(
     lesion_candidates: List[Dict[str, Any]] = []
     max_area_pixels = total_pixels * max_area_ratio
 
-    for label_id in range(1, num_labels):  # Skip label 0 (background)
+    for label_id in range(1, num_labels):
         x = int(stats[label_id, cv2.CC_STAT_LEFT])
         y = int(stats[label_id, cv2.CC_STAT_TOP])
         box_w = int(stats[label_id, cv2.CC_STAT_WIDTH])
         box_h = int(stats[label_id, cv2.CC_STAT_HEIGHT])
         area = int(stats[label_id, cv2.CC_STAT_AREA])
-        cx, cy = centroids[label_id]
+        cx, cy = float(centroids[label_id][0]), float(centroids[label_id][1])
 
-        # Area filtering: discard tiny single-pixel spikes and giant diffuse masks
         if area < min_area or area > max_area_pixels:
             continue
 
-        # Extract activation metrics inside this specific lesion blob
+        # Strictly verify the candidate is inside valid illuminated retinal tissue
+        int_cx = max(0, min(w - 1, int(round(cx))))
+        int_cy = max(0, min(h - 1, int(round(cy))))
+        if retina_mask[int_cy, int_cx] == 0:
+            continue
+
+        # Check RGB background brightness to guarantee not outside the eye
+        if rgb_image is not None:
+            roi_rgb = rgb_image[max(0, y):min(h, y + box_h), max(0, x):min(w, x + box_w)]
+            if roi_rgb.size > 0 and float(np.mean(roi_rgb)) < 18.0:
+                continue
+        else:
+            roi_rgb = np.zeros((box_h, box_w, 3), dtype=np.uint8)
+
         blob_mask = (labels == label_id)
         blob_activations = fused_cam[blob_mask]
         max_act = float(np.max(blob_activations)) if blob_activations.size > 0 else 0.0
         mean_act = float(np.mean(blob_activations)) if blob_activations.size > 0 else 0.0
 
+        # Morphological descriptors
+        aspect_ratio = float(max(box_w, box_h)) / float(max(1, min(box_w, box_h)))
+        perimeter = float(2 * (box_w + box_h))
+        circularity = float(4.0 * np.pi * area) / float(max(1.0, perimeter ** 2))
+
+        # Classify lesion type and generate clinical explanation
+        classification = classify_and_explain_lesion(
+            roi_rgb=roi_rgb,
+            area_px=area,
+            aspect_ratio=aspect_ratio,
+            circularity=circularity,
+            peak_activation=max_act,
+            centroid=(cx, cy),
+            img_w=w,
+            img_h=h,
+        )
+
         lesion_candidates.append({
             "lesion_id": len(lesion_candidates) + 1,
             "bounding_box": (x, y, box_w, box_h),
-            "centroid": (round(float(cx), 2), round(float(cy), 2)),
+            "centroid": (round(cx, 2), round(cy, 2)),
             "area": area,
             "max_activation": round(max_act, 4),
             "mean_activation": round(mean_act, 4),
+            "circularity": round(circularity, 3),
+            "aspect_ratio": round(aspect_ratio, 2),
+            **classification,
         })
+
+    # Sort lesions by severity grade (highest first) and then by peak activation
+    lesion_candidates.sort(key=lambda item: (item["severity_grade"], item["max_activation"]), reverse=True)
+    # Re-index IDs cleanly 1..N after sorting
+    for idx, cand in enumerate(lesion_candidates):
+        cand["lesion_id"] = idx + 1
 
     return {
         "num_lesions": len(lesion_candidates),
@@ -445,68 +684,95 @@ def overlay_lesion_detections(
     rgb_image: np.ndarray,
     lesion_candidates: List[Dict[str, Any]],
     fused_cam: Optional[np.ndarray] = None,
-    alpha: float = 0.35,
-    box_color: Tuple[int, int, int] = (0, 255, 128),  # Vibrant neon green
-    centroid_color: Tuple[int, int, int] = (255, 50, 50),  # Red
+    tissue_mask: Optional[np.ndarray] = None,
+    alpha: float = 0.30,
 ) -> np.ndarray:
-    """Render localized lesion candidate bounding boxes and centroids onto the fundus image.
+    """Render localized lesion candidate bounding boxes, centroids, and severity color-tags.
 
     Args:
         rgb_image: Original uint8 RGB image of shape (H, W, 3).
-        lesion_candidates: List of detected candidate dicts from extract_lesion_candidates.
+        lesion_candidates: List of classified candidate dicts from extract_lesion_candidates.
         fused_cam: Optional 2D float CAM [0, 1] to blend underneath boxes.
+        tissue_mask: Optional precomputed binary tissue mask.
         alpha: CAM overlay blending factor.
-        box_color: Bounding box RGB tuple.
-        centroid_color: Centroid marker RGB tuple.
 
     Returns:
-        Overlaid uint8 RGB image.
+        Overlaid uint8 RGB image with color-coded lesion boundaries and labels.
     """
     canvas = rgb_image.copy()
     h, w = canvas.shape[:2]
 
-    # If fused CAM provided, blend JET colormap underneath
+    # Dynamic scale factor based on image resolution
+    scale_factor = max(1.0, w / 800.0)
+    box_thickness = max(1, int(round(2 * scale_factor)))
+    circle_radius = max(2, int(round(3.5 * scale_factor)))
+    font_scale = max(0.38, 0.42 * scale_factor)
+    text_thickness = max(1, int(round(1.5 * scale_factor)))
+
+    # Compute or use tissue mask
+    if tissue_mask is None:
+        retina_mask = extract_retina_tissue_mask(rgb_image, margin_erode_pct=0.035)
+    else:
+        retina_mask = tissue_mask
+
+    # If fused CAM provided, blend JET colormap strictly underneath illuminated retina
     if fused_cam is not None:
         cam_resized = cv2.resize(fused_cam.astype(np.float32), (w, h))
+        cam_resized[retina_mask == 0] = 0.0
+
         cam_uint8 = np.uint8(255 * np.clip(cam_resized, 0.0, 1.0))
         heatmap_bgr = cv2.applyColorMap(cam_uint8, cv2.COLORMAP_JET)
         heatmap_rgb = cv2.cvtColor(heatmap_bgr, cv2.COLOR_BGR2RGB)
-        canvas = np.uint8((1.0 - alpha) * canvas.astype(np.float32) + alpha * heatmap_rgb.astype(np.float32))
+        
+        mask_3d = (retina_mask > 0)
+        canvas = canvas.astype(np.float32)
+        canvas[mask_3d] = (
+            (1.0 - alpha) * canvas[mask_3d] + alpha * heatmap_rgb.astype(np.float32)[mask_3d]
+        )
+        canvas = np.clip(canvas, 0, 255).astype(np.uint8)
 
-    # Draw each detected lesion candidate
+    # Draw each detected lesion candidate in its specific severity color
     for lesion in lesion_candidates:
         x, y, bw, bh = lesion["bounding_box"]
         cx, cy = int(lesion["centroid"][0]), int(lesion["centroid"][1])
         lid = lesion["lesion_id"]
+        code = lesion.get("code", "LES")
+        box_color = lesion.get("color_rgb", (0, 255, 128))
 
-        # Bounding box
-        cv2.rectangle(canvas, (x, y), (x + bw, y + bh), box_color, 2)
+        # 1. Bounding box with severity color
+        cv2.rectangle(canvas, (x, y), (x + bw, y + bh), box_color, box_thickness)
 
-        # Centroid dot
-        cv2.circle(canvas, (cx, cy), 3, centroid_color, -1)
+        # 2. Centroid point with white border
+        cv2.circle(canvas, (cx, cy), circle_radius + 1, (255, 255, 255), -1)
+        cv2.circle(canvas, (cx, cy), circle_radius, box_color, -1)
 
-        # Label tag
-        label = f"#{lid}"
+        # 3. Label tag with code: e.g. "#1 [HEX]" or "#2 [MA]"
+        label = f"#{lid} [{code}]"
+        offset_y = max(int(18 * scale_factor), y - int(6 * scale_factor))
+        
+        # Black text shadow for maximum contrast
         cv2.putText(
             canvas,
             label,
-            (x, max(14, y - 4)),
+            (x, offset_y),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.42,
-            (255, 255, 255),
-            2,
+            font_scale,
+            (0, 0, 0),
+            text_thickness + 2,
             cv2.LINE_AA,
         )
+        # Colored foreground text
         cv2.putText(
             canvas,
             label,
-            (x, max(14, y - 4)),
+            (x, offset_y),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.42,
+            font_scale,
             box_color,
-            1,
+            text_thickness,
             cv2.LINE_AA,
         )
 
     return canvas
+
 

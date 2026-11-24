@@ -122,13 +122,19 @@ def main():
 
     print(f"[+] Prediction: DR Grade {pred_dr} ({DR_CLASSES[pred_dr]} - {dr_probs[pred_dr]*100:.1f}%), DME {pred_dme} ({DME_CLASSES[pred_dme]} - {dme_prob*100:.1f}%)")
 
+    # Create retina aperture mask for clean visualizations
+    retina_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
+    cv2.circle(retina_mask, (orig_w // 2, orig_h // 2), int(min(orig_h, orig_w) * 0.48), 255, -1)
+    norm_orig_rgb = original_rgb.astype(np.float32) / 255.0
+
     # 1. Old Vanilla Grad-CAM (Single deep layer)
     print("[*] Generating Vanilla Grad-CAM (single late layer)...")
     old_gradcam_engine = RetinaGradCAM(model=model, device=device)
     vanilla_cam = old_gradcam_engine.generate_heatmap(input_tensor=input_tensor, task="dr", target_class=pred_dr)
     vanilla_cam_resized = cv2.resize(vanilla_cam, (orig_w, orig_h))
-    norm_orig_rgb = original_rgb.astype(np.float32) / 255.0
+    vanilla_cam_resized[retina_mask == 0] = 0.0
     vanilla_overlay = show_cam_on_image(norm_orig_rgb, vanilla_cam_resized, use_rgb=True)
+    vanilla_overlay[retina_mask == 0] = original_rgb[retina_mask == 0]
 
     # 2. New Multi-Scale Fused Grad-CAM++
     print("[*] Generating Multi-Scale Fused Grad-CAM++ (3 depths: early + mid + deep)...")
@@ -140,11 +146,19 @@ def main():
         target_size=(orig_h, orig_w),
         layer_weights=[0.20, 0.30, 0.50],
     )
-    fused_overlay = show_cam_on_image(norm_orig_rgb, fused_cam, use_rgb=True)
+    fused_cam_masked = fused_cam.copy()
+    fused_cam_masked[retina_mask == 0] = 0.0
+    fused_overlay = show_cam_on_image(norm_orig_rgb, fused_cam_masked, use_rgb=True)
+    fused_overlay[retina_mask == 0] = original_rgb[retina_mask == 0]
 
     # 3. Discrete Lesion Candidate Extraction (Adaptive Otsu + CCA)
     print("[*] Extracting discrete lesion candidates via Otsu thresholding & Connected Components...")
-    localization_results = extract_lesion_candidates(fused_cam=fused_cam, min_area=20, min_threshold=0.22)
+    localization_results = extract_lesion_candidates(
+        fused_cam=fused_cam_masked,
+        min_area=20,
+        min_threshold=0.22,
+        apply_circular_mask=True,
+    )
     num_lesions = localization_results["num_lesions"]
     lesions = localization_results["lesion_candidates"]
     binary_mask = localization_results["binary_mask"]
@@ -158,7 +172,7 @@ def main():
     lesion_bbox_overlay = overlay_lesion_detections(
         rgb_image=original_rgb,
         lesion_candidates=lesions,
-        fused_cam=fused_cam,
+        fused_cam=fused_cam_masked,
         alpha=0.30,
         box_color=(0, 255, 128),
         centroid_color=(255, 50, 50),
