@@ -1,0 +1,106 @@
+[
+  {
+    "scenario": 1,
+    "name": "Upload valid retinal image & complete inference",
+    "expected": "Inference completes with Case ID: IDRiD_0001, DR: Moderate NPDR, DME: DME Risk Detected, images stored",
+    "actual": "Done=True, Case=IDRiD_0001, DR=Moderate NPDR, DME=DME Risk Detected, AnalysisId=ana_1795943561229_fejbp1f",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 2,
+    "name": "Navigate from Workspace to Explainability, Lesions, and Report",
+    "expected": "Each page displays active analysis content and hides empty state fallback",
+    "actual": "Explainability=flex, Lesions=flex, Report=block",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 3,
+    "name": "Confirm all pages display results from same analysis",
+    "expected": "analysisId is identical across all pages (ana_1795943561229_fejbp1f) with consistent diagnosis",
+    "actual": "Workspace=ana_1795943561229_fejbp1f, Exp=ana_1795943561229_fejbp1f, Lesions=ana_1795943561229_fejbp1f, Report=ana_1795943561229_fejbp1f, RepDME=DME Risk Detected",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 4,
+    "name": "Navigation does not trigger additional inference requests",
+    "expected": "0 requests sent to /api/analyze during inter-page navigation",
+    "actual": "0 requests to /api/analyze intercepted",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 5,
+    "name": "Refresh each analysis-dependent page and verify state restoration",
+    "expected": "All pages restore analysis state from sessionStorage & IndexedDB upon page refresh",
+    "actual": "Workspace=True, Explainability=True, Lesions=True, Report=True",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 6,
+    "name": "Test browser back and forward navigation",
+    "expected": "History back and forward navigations retain state seamlessly without degradation",
+    "actual": "Back1=/lesions (data=True), Back2=/explainability (data=True), Forward=/lesions (data=True)",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 7,
+    "name": "Open second independent tab and verify first tab remains intact",
+    "expected": "Tab 2 starts in empty state; Tab 1 analysis, metadata, and IndexedDB images remain 100% intact",
+    "actual": "Tab2 hasAnalysis=False (emptyDisp=flex), Tab1 hasAnalysis=True (imgIntact=True)",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 8,
+    "name": "Reset analysis and verify previous results and images are cleared",
+    "expected": "AnalysisState cleared, sessionStorage purged, IndexedDB record deleted, empty state restored",
+    "actual": "hasAnalysis=False, storedId=None, emptyDisp=flex, idbExists=False",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 9,
+    "name": "Discard outdated responses when superseded",
+    "expected": "Obsolete request token is rejected; save() returns null; no corrupted or stale state saved",
+    "actual": "token1_active=False, token2_active=True, save_res=None, storedId=None",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 10,
+    "name": "Simulate missing or corrupted IndexedDB records",
+    "expected": "Gracefully handles missing IDB images, preserves diagnosis metadata, UI renders without crashing",
+    "actual": "RecoveredCase=CORRUPTION_TEST, hasImage=False, workspaceRenderedNoCrash=True",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 11,
+    "name": "Graceful handling of storage failures and expired records",
+    "expected": "Expired records (expiresAt < now) and corrupted JSON are caught, purged, and safely return null",
+    "actual": "ExpiredResult=None (cleared=False), CorruptedResult=None (cleared=False)",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 12,
+    "name": "Open analysis-dependent pages without active analysis",
+    "expected": "All analysis-dependent pages display clean empty states with callout buttons back to Workspace",
+    "actual": "ExplainabilityEmpty=True, LesionsEmpty=True, ReportEmpty=True",
+    "status": "PASS",
+    "bug": "None"
+  },
+  {
+    "scenario": 13,
+    "name": "Home page does not trigger inference",
+    "expected": "Visiting Home (/) triggers 0 requests to /api/analyze; static demo preview renders without model execution",
+    "actual": "Home requests to /api/analyze: 0, Title='RetinaXAI \u2014 Precision Retinal Intelligence Platform'",
+    "status": "PASS",
+    "bug": "None"
+  }
+]

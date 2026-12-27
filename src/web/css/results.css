@@ -1,0 +1,900 @@
+/**
+ * RetinaXAI — Analysis Results Overview Stylesheet
+ * Strictly scoped to body.rx-state-results / #rxResultsView / .rx-res-*.
+ * Matches the redesigned Welcome, Upload, and Loading aesthetic without modifying
+ * any other page.
+ */
+
+body.rx-state-results #rxNavbarContainer,
+body.rx-state-results #rxFooterContainer {
+  display: none !important;
+}
+
+body.rx-state-results {
+  background-color: var(--rx-u-bg, #F9F8FE);
+  color: var(--rx-u-ink, #11151B);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.rx-res-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background-color: var(--rx-u-bg, #F9F8FE);
+  overflow-x: hidden;
+  isolation: isolate;
+}
+
+/* Subtle bottom pale-coral waves matching Upload & Loading */
+.rx-res-waves {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(88px, 14vh, 140px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ==========================================================================
+   Header & Navigation (Top branding row + 3-tab bar with Case ID)
+   ========================================================================== */
+.rx-res-header {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: clamp(0.85rem, 1.8vh, 1.2rem) clamp(1.25rem, 3vw, 2.25rem) 0;
+}
+
+.rx-res-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: clamp(0.65rem, 1.4vh, 0.95rem);
+}
+
+.rx-res-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.rx-res-divider-v {
+  width: 1px;
+  height: 22px;
+  background-color: #DCE2EA;
+}
+
+.rx-res-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.2rem;
+  border-radius: 10px;
+  border: none;
+  background-color: var(--rx-u-coral, #E43F31);
+  color: #FFFFFF;
+  font-family: var(--rx-font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -6px rgba(228, 63, 49, 0.52);
+  transition: background-color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+
+.rx-res-new-btn:hover {
+  background-color: var(--rx-u-coral-hover, #CC3326);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px -8px rgba(204, 51, 38, 0.58);
+}
+
+.rx-res-new-btn:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.rx-res-new-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Second Row: 3 Main Navigation Tabs + Case ID */
+.rx-res-navrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #E4E9F0;
+}
+
+.rx-res-navtabs {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.2vw, 2rem);
+}
+
+.rx-res-navtab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.72rem 0.15rem 0.78rem;
+  font-family: var(--rx-font-sans);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #5C6573;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.rx-res-navtab svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.rx-res-navtab:hover {
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-res-navtab.is-active {
+  color: var(--rx-u-coral, #E43F31);
+}
+
+.rx-res-navtab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  border-radius: 2px;
+  background-color: var(--rx-u-coral, #E43F31);
+}
+
+.rx-res-case-id {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.85rem;
+  border-radius: 8px;
+  background-color: #EEF1F6;
+  color: #39424E;
+  font-family: var(--rx-font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-bottom: 0.35rem;
+}
+
+/* ==========================================================================
+   Main Balanced 2-Column Workspace (Open Layout — NO giant enclosing card)
+   ========================================================================== */
+.rx-res-main {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: clamp(1.1rem, 2.5vh, 1.85rem) clamp(1.25rem, 3vw, 2.25rem) clamp(0.75rem, 2vh, 1.25rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 3vw, 2.6rem);
+  align-items: stretch;
+}
+
+/* ==========================================================================
+   Left Column — Dark Charcoal Retinal Image Viewer
+   ========================================================================== */
+.rx-viewer-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rx-viewer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: clamp(390px, 56vh, 510px);
+  border-radius: 16px;
+  background-color: #06080C;
+  overflow: hidden;
+  color: #F8FAFC;
+  box-shadow: 0 12px 32px rgba(10, 14, 20, 0.14);
+}
+
+.rx-viewer:fullscreen {
+  border-radius: 0;
+  min-height: 100vh;
+}
+
+.rx-viewer-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.95rem 1.2rem;
+  background: linear-gradient(180deg, rgba(6, 8, 12, 0.78) 0%, rgba(6, 8, 12, 0) 100%);
+}
+
+.rx-viewer-label {
+  font-family: var(--rx-font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(241, 245, 249, 0.9);
+}
+
+.rx-viewer-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rx-viewer-tool-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: rgba(248, 250, 252, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rx-viewer-tool-btn:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}
+
+.rx-viewer-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.rx-viewer-tool-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Interactive Pan/Zoom Stage */
+.rx-viewer-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 290px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0.25rem 0.75rem;
+  cursor: default;
+  touch-action: none;
+}
+
+.rx-viewer-stage.is-zoomed {
+  cursor: grab;
+}
+
+.rx-viewer-stage.is-panning {
+  cursor: grabbing;
+}
+
+.rx-viewer-img {
+  max-width: 100%;
+  max-height: clamp(320px, 49vh, 460px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.rx-viewer:fullscreen .rx-viewer-img {
+  max-height: 82vh;
+}
+
+.rx-viewer-stage.is-panning .rx-viewer-img {
+  transition: none;
+}
+
+/* Bottom Controls: Mode Switcher + Resolution/Format */
+.rx-viewer-bottom {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.85rem 1.2rem 1rem;
+  background: linear-gradient(0deg, rgba(6, 8, 12, 0.82) 0%, rgba(6, 8, 12, 0) 100%);
+}
+
+.rx-viewer-modes {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  gap: 2px;
+}
+
+.rx-viewer-mode-btn {
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.88);
+  font-family: var(--rx-font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.rx-viewer-mode-btn:hover {
+  color: #FFFFFF;
+}
+
+.rx-viewer-mode-btn.is-active {
+  background-color: var(--rx-u-coral, #E43F31);
+  color: #FFFFFF;
+}
+
+.rx-viewer-meta {
+  font-family: var(--rx-font-mono);
+  font-size: 0.78rem;
+  color: rgba(226, 232, 240, 0.85);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Right Column — Segmented Tab Switcher + Open Panel Content
+   ========================================================================== */
+.rx-panel-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: clamp(390px, 56vh, 510px);
+}
+
+/* Compact 2-option Segmented Tab Control */
+.rx-seg-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: #EEF1F6;
+  margin-bottom: 1.5rem;
+  flex-shrink: 0;
+}
+
+.rx-seg-tab {
+  padding: 0.62rem 1rem;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #4A5463;
+  font-family: var(--rx-font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.rx-seg-tab:hover:not(.is-active) {
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-seg-tab.is-active {
+  background-color: var(--rx-u-coral, #E43F31);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px -4px rgba(228, 63, 49, 0.45);
+}
+
+/* Tab Panel Area */
+.rx-tab-panels {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.rx-tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 0;
+  opacity: 0;
+}
+
+.rx-tab-panel.is-active {
+  display: flex;
+  opacity: 1;
+  animation: rx-panel-fade 0.22s ease both;
+}
+
+@keyframes rx-panel-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   Tab 1: Analysis Overview (Quantitative Results — Open Layout, NO cards)
+   ========================================================================== */
+.rx-ov-summary {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1.25rem;
+  padding-bottom: 1.65rem;
+  border-bottom: 1px solid #E4E9F0;
+}
+
+.rx-ov-metric {
+  border-left: 3.5px solid var(--rx-u-coral, #E43F31);
+  padding-left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.rx-ov-metric--dme.is-low {
+  border-left-color: #0D9468;
+}
+
+.rx-ov-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #647082;
+}
+
+.rx-ov-dr-value {
+  font-size: clamp(1.45rem, 2.3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-ov-sub {
+  font-size: 0.85rem;
+  color: #5C6573;
+}
+
+.rx-ov-dme-score {
+  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--rx-u-coral, #E43F31);
+  font-variant-numeric: tabular-nums;
+}
+
+.rx-ov-metric--dme.is-low .rx-ov-dme-score {
+  color: #0D9468;
+}
+
+.rx-ov-risk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  width: fit-content;
+  margin-top: 0.2rem;
+  padding: 0.26rem 0.65rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background-color: #FDECEB;
+  color: #C8281D;
+}
+
+.rx-ov-risk-pill.is-low {
+  background-color: #ECFDF5;
+  color: #047857;
+}
+
+.rx-ov-risk-pill svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* DR 5-Class Probability Distribution */
+.rx-ov-dist {
+  padding-top: 1.55rem;
+}
+
+.rx-ov-dist-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--rx-u-ink, #11151B);
+  margin-bottom: 1.05rem;
+}
+
+.rx-ov-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.88rem;
+}
+
+.rx-ov-bar-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.3fr) 2fr minmax(54px, auto);
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.rx-ov-bar-label {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #5C6573;
+  white-space: nowrap;
+}
+
+.rx-ov-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background-color: #EAEFF5;
+  overflow: hidden;
+}
+
+.rx-ov-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: #9BA6B5;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rx-ov-bar-pct {
+  font-family: var(--rx-font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #4A5463;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rx-ov-bar-row.is-predicted .rx-ov-bar-label {
+  color: var(--rx-u-ink, #11151B);
+  font-weight: 700;
+}
+
+.rx-ov-bar-row.is-predicted .rx-ov-bar-fill {
+  background-color: var(--rx-u-coral, #E43F31);
+}
+
+.rx-ov-bar-row.is-predicted .rx-ov-bar-pct {
+  color: var(--rx-u-ink, #11151B);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Tab 2: Interpretability (Subtle horizontal dividers, NO nested cards)
+   ========================================================================== */
+.rx-interp-section {
+  padding: 0 0 1.2rem;
+  margin-bottom: 1.2rem;
+  border-bottom: 1px solid #E4E9F0;
+}
+
+.rx-interp-section:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.rx-interp-heading {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #647082;
+  margin-bottom: 0.55rem;
+}
+
+.rx-interp-text {
+  font-size: 0.9rem;
+  line-height: 1.58;
+  color: #2A323D;
+}
+
+.rx-interp-uncertainty {
+  margin-top: 0.55rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #5C6573;
+}
+
+/* Screening Priority inline row */
+.rx-interp-priority-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.rx-interp-priority-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-interp-priority-meta {
+  font-size: 0.8rem;
+  color: #5C6573;
+  margin-top: 0.25rem;
+}
+
+.rx-interp-priority-pill {
+  padding: 0.28rem 0.75rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background-color: #FEF3C7;
+  color: #9A3412;
+}
+
+.rx-interp-priority-pill.is-high {
+  background-color: #FDECEB;
+  color: #B91C1C;
+}
+
+.rx-interp-priority-pill.is-low {
+  background-color: #ECFDF5;
+  color: #047857;
+}
+
+/* Care Recommendations simple text list */
+.rx-interp-rec-list {
+  list-style: disc;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: #374151;
+}
+
+/* ==========================================================================
+   Minimal Footer
+   ========================================================================== */
+.rx-res-footer {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: clamp(0.85rem, 2vh, 1.35rem) 1.25rem clamp(1.1rem, 2.5vh, 1.65rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #5C6573;
+  text-align: center;
+}
+
+.rx-res-footer svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: #4B5563;
+}
+
+/* Accessible focus outlines */
+body.rx-state-results .rx-res-shell a:focus-visible,
+body.rx-state-results .rx-res-shell button:focus-visible {
+  outline: 2.5px solid var(--rx-u-coral, #E43F31);
+  outline-offset: 2px;
+}
+
+body.rx-state-results .rx-viewer button:focus-visible {
+  outline-color: #FFFFFF;
+}
+
+/* ==========================================================================
+   Responsive Design
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .rx-res-main {
+    grid-template-columns: 1fr;
+    gap: 1.65rem;
+  }
+
+  .rx-viewer {
+    min-height: 360px;
+  }
+
+  .rx-panel-col {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .rx-res-waves {
+    position: absolute;
+    height: 92px;
+    opacity: 0.72;
+  }
+
+  .rx-res-topbar-actions .rx-res-divider-v {
+    display: none;
+  }
+
+  .rx-res-navrow {
+    flex-wrap: wrap;
+    padding-bottom: 0.35rem;
+  }
+
+  .rx-res-navtabs {
+    gap: 0.65rem;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .rx-res-navtab {
+    font-size: 0.78rem;
+    gap: 0.32rem;
+  }
+
+  .rx-res-navtab svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .rx-res-case-id {
+    margin-top: 0.25rem;
+  }
+
+  .rx-ov-summary {
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+  }
+
+  .rx-ov-bar-row {
+    grid-template-columns: 1fr 1.2fr 52px;
+    gap: 0.6rem;
+  }
+
+  .rx-ov-bar-label {
+    font-size: 0.78rem;
+  }
+}
+
+/* Short Desktop / Laptop Heights (e.g. 1280x720, 1366x768) */
+@media (max-height: 760px) and (min-width: 1025px) {
+  .rx-res-header {
+    padding-top: 0.6rem;
+  }
+
+  .rx-res-topbar {
+    padding-bottom: 0.45rem;
+  }
+
+  .rx-res-navtab {
+    padding: 0.5rem 0.15rem 0.55rem;
+    font-size: 0.86rem;
+  }
+
+  .rx-res-main {
+    padding-top: 0.85rem;
+    padding-bottom: 0.4rem;
+    gap: 1.75rem;
+  }
+
+  .rx-viewer {
+    min-height: 360px;
+  }
+
+  .rx-viewer-img {
+    max-height: 41vh;
+  }
+
+  .rx-panel-col {
+    min-height: 360px;
+  }
+
+  .rx-seg-tabs {
+    margin-bottom: 0.9rem;
+    padding: 3px;
+  }
+
+  .rx-seg-tab {
+    padding: 0.48rem 0.85rem;
+    font-size: 0.85rem;
+  }
+
+  .rx-interp-section {
+    padding-bottom: 0.72rem;
+    margin-bottom: 0.72rem;
+  }
+
+  .rx-interp-heading {
+    font-size: 0.72rem;
+    margin-bottom: 0.32rem;
+  }
+
+  .rx-interp-text {
+    font-size: 0.81rem;
+    line-height: 1.44;
+  }
+
+  .rx-interp-uncertainty {
+    margin-top: 0.32rem;
+    font-size: 0.76rem;
+    line-height: 1.38;
+  }
+
+  .rx-interp-priority-value {
+    font-size: 0.86rem;
+  }
+
+  .rx-interp-priority-meta {
+    font-size: 0.75rem;
+    margin-top: 0.15rem;
+  }
+
+  .rx-interp-rec-list {
+    font-size: 0.78rem;
+    line-height: 1.38;
+    gap: 0.25rem;
+  }
+
+  .rx-res-footer {
+    padding: 0.55rem 1.25rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .rx-res-waves {
+    height: 76px;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .rx-res-shell *,
+  .rx-viewer-img,
+  .rx-ov-bar-fill,
+  .rx-tab-panel {
+    animation: none !important;
+    transition: none !important;
+  }
+}

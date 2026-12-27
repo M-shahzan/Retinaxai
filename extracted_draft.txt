@@ -1,0 +1,259 @@
+A Multi-Task Explainable Deep Learning Framework for Joint Diabetic Retinopathy Grading and Diabetic Macular Edema Risk Assessment Using Retinal Fundus Images
+
+Mohammed ShahzanDepartment of CSE (Data Science)Anjuman Institute of Technology and ManagementBhatkal, Karnataka, India[email address]
+
+Abdul Muqeet ArmarDepartment of CSE (Data Science)Anjuman Institute of Technology and ManagementBhatkal, Karnataka, Indiaabdularmar6@gmail.com
+
+Nubila JaleelDepartment of CSE (Data Science)Anjuman Institute of Technology and ManagementBhatkal, Karnataka, Indianubilajaleel@gmail.com
+
+Mohammed Sinan MarikattayDepartment of CSE (Data Science)Anjuman Institute of Technology and ManagementBhatkal, Karnataka, Indiameetsinan@gmail.com
+
+All authors share the affiliation listed above.
+
+Abstract
+
+Diabetic retinopathy (DR) and diabetic macular edema (DME) are important complications of diabetes that can lead to visual impairment. This paper presents RetinaXAI, a multi-task deep learning framework for five-class DR severity grading and binary DME risk classification from retinal fundus images. The framework uses an EfficientNet-B3 backbone for shared feature extraction and separate classification heads for the two tasks. Ben Graham preprocessing is applied to retinal images, and Gradient-weighted Class Activation Mapping (Grad-CAM) is used to visualize image regions associated with model outputs. The implementation was evaluated using the IDRiD dataset. The recorded evaluation contains 309 test image entries and reports a DR accuracy of 52.43% and quadratic weighted kappa (QWK) of 0.6452. For DME classification, the recorded accuracy, F1-score, and ROC-AUC are 85.76%, 87.06%, and 0.9244, respectively. However, dataset inspection identified a cross-split duplicate and correlated image variants, and the splitting procedure does not group samples by patient, eye, or original photograph. The reported values should therefore be interpreted as preliminary results rather than independent evidence of generalization. The work demonstrates an implementation of joint retinal classification and visual explanation within a shared model architecture.
+
+Keywords: Diabetic retinopathy, diabetic macular edema, multi-task learning, EfficientNet-B3, explainable artificial intelligence, Grad-CAM, retinal fundus images.
+
+I. INTRODUCTION
+
+Diabetes mellitus is a chronic metabolic disorder associated with several complications, including diabetic retinopathy (DR) and diabetic macular edema (DME). DR is a progressive retinal disease involving damage to retinal blood vessels and may be associated with microaneurysms, hemorrhages, exudates, and abnormal vascular growth. DME involves fluid accumulation in or near the macula and can affect central vision. Timely identification and appropriate clinical assessment are important for reducing the risk of visual impairment.
+
+Retinal fundus photography is widely used to examine retinal structures and identify visible abnormalities associated with diabetic eye disease. Manual assessment requires trained professionals and can be time-consuming in large screening programmes. Differences in image quality, disease severity, and lesion appearance can also make consistent assessment challenging. These factors have encouraged the development of computer-aided systems based on machine learning and deep learning.
+
+Convolutional neural networks can learn discriminative visual features from medical images. EfficientNet uses compound scaling to balance network depth, width, and input resolution. Multi-task learning provides a related approach in which a shared feature extractor supports multiple prediction tasks, while task-specific output layers address distinct classification objectives.
+
+Prediction accuracy alone, however, does not explain how a deep learning model reaches its decisions. Explainable artificial intelligence methods such as Grad-CAM produce visual maps indicating image regions associated with model outputs. Such maps can assist model inspection, but they do not establish that the highlighted regions are clinically meaningful or replace expert interpretation.
+
+This paper presents RetinaXAI, a multi-task framework using an EfficientNet-B3 backbone and separate classification heads for five-class DR grading and binary DME risk classification. Ben Graham preprocessing is incorporated into the image pipeline, and Grad-CAM is used to generate task-specific visualizations. The contributions are: (1) implementation of a shared EfficientNet-B3 feature extractor for two retinal classification tasks; (2) separate task-specific heads for DR and DME outputs; (3) integration of Grad-CAM visualizations for model inspection; and (4) evaluation on IDRiD with explicit discussion of dataset and evaluation limitations.
+
+II. MOTIVATION
+
+DR grading and DME assessment are related but distinct retinal evaluation tasks. Systems focused on a single task may require separate models and processing pipelines when multiple assessments are needed. A shared feature extraction network offers an approach for studying these tasks within one model while retaining separate output heads.
+
+A second motivation is interpretability. Deep learning predictions can be difficult to inspect, particularly in medical applications where users need to understand the visual evidence associated with a result. Grad-CAM provides a way to visualize activation patterns associated with selected outputs, although the resulting heatmaps must be interpreted cautiously.
+
+These considerations motivate RetinaXAI as an implementation study combining shared feature extraction, task-specific classification, and visual explanation. The framework is not intended to establish clinical readiness or demonstrate superiority over existing systems.
+
+III. RELATED WORK
+
+Deep learning has been widely investigated for automated retinal image analysis. Upreti et al. [1] examined diabetic retinopathy identification using blood-vessel segmentation and lesion detection, focusing on retinal abnormalities associated with disease. Shahzad et al. [2] explored explainable AI for transparent DR diagnosis, while Alavee et al. [3] investigated the integration of deep learning models and explainable AI for early DR detection. Arias-Serrano et al. [4] studied glaucoma and DR detection using a retrained AlexNet convolutional neural network.
+
+Research has also considered the practical use of automated screening. Wolf et al. [5] evaluated autonomous AI screening and follow-up in a randomized trial involving young people with diabetes. Bressler et al. [6] investigated autonomous DME screening using deep learning applied to color fundus images, including participant-level development and validation and external evaluation. These studies illustrate the importance of considering screening workflow and evaluation design in addition to classification performance.
+
+Other work has addressed broader retinal disease analysis and multi-task learning. Hussein et al. [7] investigated deep learning for retinal disease detection. Wu et al. [8] introduced the Diabetic Retinopathy Assessment through Multitask Learning Approach on Heterogeneous Fundus Image Datasets (DRAMA), which uses multiple retinal assessment tasks, including image quality, lesion, and DME-related outputs. Akhtar et al. [9] investigated deep learning for DR grading. Iqbal et al. [10] presented an interpretable framework combining multi-lesion segmentation and multi-category retinal disease classification. Rahat et al. [11] reviewed opportunities and barriers associated with AI-based DR detection and clinical adoption.
+
+These studies address different combinations of retinal tasks, architectures, datasets, and explanation methods. Direct performance comparison is difficult because their data sources, label definitions, evaluation protocols, and clinical objectives differ. RetinaXAI therefore focuses on implementing a shared EfficientNet-B3 backbone for DR grading and binary DME risk classification, with Grad-CAM visualizations, rather than claiming a new state-of-the-art method.
+
+IV. RESEARCH GAP
+
+Existing research has explored DR detection and grading, DME screening, retinal lesion analysis, multi-task learning, and explainable AI. However, differences in task definitions, datasets, architectures, and evaluation protocols make direct comparisons difficult. A focused implementation combining five-class DR grading and binary DME risk classification within a shared feature extraction architecture remains useful to investigate.
+
+Interpretability presents a separate challenge. Grad-CAM can indicate regions associated with a model output, but visual activation does not independently confirm lesion presence or clinical relevance. The role of explanation maps must therefore be limited to qualitative model inspection unless validated against expert annotations or clinical outcomes.
+
+Dataset composition and splitting strategy also affect evaluation reliability. Correlated image variants or duplicate images across data partitions can lead to overly optimistic estimates. Patient-level or eye-level separation is preferable when multiple images or variants may originate from the same source. The current RetinaXAI implementation performs file-level splitting and does not implement patient- or eye-grouped partitioning. This limitation is explicitly considered when interpreting its recorded results.
+
+V. METHODOLOGY
+
+A. Multi-Task Model Architecture
+
+RetinaXAI uses an EfficientNet-B3 backbone initialized with ImageNet-pretrained weights by default. The original classification layer is removed so that the backbone produces a pooled feature representation. A shared dropout layer is applied before the representation is passed to two independent classification heads.
+
+The DR head contains a fully connected layer with 256 hidden units, Layer Normalization, SiLU activation, dropout, and a final fully connected layer producing five logits. The DME head contains a fully connected layer with 128 hidden units, Layer Normalization, SiLU activation, dropout, and a final layer producing one logit. The default dropout probability is 0.3 in the shared layer and 0.225 in each head.
+
+B. Multi-Task Learning Objective
+
+Weighted Cross-Entropy Loss is used for five-class DR grading, and Binary Cross-Entropy with Logits Loss is used for binary DME classification. DR class weights are calculated from training-set class frequencies. The DME loss uses a positive-class weight calculated from the ratio of negative to positive training samples. The combined objective is:
+
+L_total = λ_DR L_DR + λ_DME L_DME
+
+The task weights are configurable and default to 1.0 each. The model is optimized using AdamW with a default learning rate of 0.0003 and weight decay of 0.0001. A cosine annealing scheduler uses a minimum learning rate of 0.000001. These are source-code defaults; the exact command-line configuration used for the historical run has not been independently preserved.
+
+C. Image Preprocessing and Augmentation
+
+The default preprocessing method is Ben Graham preprocessing. The image is converted to RGB, the dark margins around the retinal field are cropped, and Gaussian blur is used to estimate local illumination. The enhancement is calculated as I_enhanced = 4I − 4G(I) + 128, where G(I) denotes the Gaussian-blurred image. A circular mask is applied and the result is resized to 224 × 224 pixels.
+
+Training augmentation includes random horizontal and vertical flips with probability 0.5, random rotation within ±20 degrees, and color jitter with brightness 0.15, contrast 0.15, and saturation 0.10. Validation and test images do not receive these random augmentation operations. All images are converted to tensors and normalized using ImageNet mean and standard deviation values.
+
+D. Dataset Labels and Splitting
+
+The dataset loader reads image identifiers, DR grades, and risk-of-macular-edema labels from CSV files. DR grades are retained as five classes from 0 to 4. DME labels are converted to binary values: zero is mapped to class 0, while values greater than zero are mapped to class 1. The resulting DME task represents binary risk classification based on the source annotation, not multi-level DME severity grading.
+
+The data loader supports either a separate holdout test CSV or a single CSV divided into training, validation, and test subsets. When a recognized DR label column is present, splitting is stratified by DR grade. The implementation splits at file level and does not group by patient, eye, or original retinal photograph.
+
+E. Checkpoint Selection
+
+After each epoch, validation performance is calculated. The checkpoint score is the sum of DR quadratic weighted kappa and DME F1-score. The checkpoint with the highest combined validation score is retained. The saved checkpoint includes the epoch number, model state, optimizer state, validation metrics, and backbone name.
+
+VI. FRAMEWORK AND WORKFLOW
+
+Retinal fundus image (224 × 224 × 3)
+
+↓
+
+EfficientNet-B3 shared feature extractor (ImageNet-pretrained by default)
+
+↓
+
+Shared dropout (p = 0.30)
+
+DR headLinear(256) → LayerNorm → SiLU → Dropout → Linear(5)
+
+DME headLinear(128) → LayerNorm → SiLU → Dropout → Linear(1)
+
+5 DR logits → Softmax → predicted grade
+
+1 DME logit → Sigmoid → threshold 0.5
+
+Fig. 1. RetinaXAI multi-task architecture showing the shared feature extractor and task-specific classification heads.
+
+A. System Workflow
+
+The system accepts a retinal fundus image, applies the selected preprocessing pipeline, and passes the normalized tensor through the shared EfficientNet-B3 backbone. The resulting feature representation is forwarded to the DR and DME heads. Softmax converts DR logits into five class probabilities. Sigmoid converts the DME logit into a probability, and a threshold of 0.5 determines the binary output.
+
+Fundus image
+
+Ben Graham preprocessing
+
+EfficientNet-B3 shared backbone
+
+DR head5 classes
+
+DME headbinary
+
+Fig. 2. High-level RetinaXAI processing and multi-task prediction workflow.
+
+B. Inference Pipeline
+
+The inference engine loads a trained checkpoint, reads the input image, converts file-based BGR images to RGB, and applies Ben Graham preprocessing. The image is resized to 224 × 224, transformed into a tensor, and normalized. The model produces DR and DME logits. The DR class is selected by maximum softmax probability. The DME probability is obtained using sigmoid, with a threshold of 0.5 for the positive class. The engine then produces a structured assessment containing predicted classes, confidence values, risk category, and recommendations.
+
+C. Explainability and Visualization
+
+Grad-CAM is implemented using the pytorch-grad-cam library. The target layer is selected from the EfficientNet backbone, using its convolutional head when available. Task-specific wrappers isolate the DR and DME outputs. The DR explanation targets the predicted DR class. The DME visualization targets the positive DME class, including when the predicted DME class is negative. Consequently, the DME heatmap represents activation associated with the positive output rather than necessarily explaining the predicted class.
+
+The visualization module saves a four-panel figure containing the original fundus image, a CLAHE-enhanced image, the DR Grad-CAM overlay, and the DME Grad-CAM overlay. The CLAHE panel is an auxiliary visualization and is not the default model preprocessing method. Grad-CAM maps are used for qualitative inspection and are not treated as lesion segmentation or clinical proof.
+
+D. Development Environment
+
+The repository implements the framework in Python using PyTorch, timm, torchvision, OpenCV, NumPy, pandas, scikit-learn, and pytorch-grad-cam. Exact package versions and the hardware used for the historical training run were not preserved in the verified experiment record and are therefore not specified here.
+
+VII. RESULTS
+
+Fig. 3. Training and validation loss curves. (Insert the repository-generated training_curves.png after confirming it corresponds to the reported ten-epoch run.)
+
+The repository's training_metrics.json records ten epochs of training and validation history, followed by evaluation on 309 test image entries. The best validation composite score occurred at epoch 9, where validation DR QWK was 0.9552 and validation DME F1-score was 0.9677. The test results recorded in the same file are summarized in Table I.
+
+Task
+
+Metric
+
+Recorded result
+
+DR grading
+
+Accuracy
+
+52.43%
+
+DR grading
+
+Quadratic weighted kappa
+
+0.6452
+
+DME classification
+
+Accuracy
+
+85.76%
+
+DME classification
+
+F1-score
+
+87.06%
+
+DME classification
+
+Precision
+
+89.16%
+
+DME classification
+
+Recall
+
+85.06%
+
+DME classification
+
+ROC-AUC
+
+0.9244
+
+TABLE I. RECORDED TEST-SET PERFORMANCE
+
+The recorded training loss decreased from 1.7933 in epoch 1 to 0.4346 in epoch 10. Validation loss decreased from 1.3761 to 0.4544 over the same period. The lowest recorded validation loss was 0.4531 at epoch 9. The training history is summarized in Table II.
+
+Training history
+
+Epoch 1
+
+Epoch 10
+
+Training loss
+
+1.7933
+
+0.4346
+
+Validation loss
+
+1.3761
+
+0.4544
+
+TABLE II. TRAINING AND VALIDATION LOSS AT THE FIRST AND FINAL EPOCHS
+
+Fig. 4. Representative DR and DME Grad-CAM visualizations. (Insert an actual inference output with its image identifier and prediction details.)
+
+VIII. DISCUSSION
+
+The DR grading results show a QWK of 0.6452 alongside an accuracy of 52.43%. QWK is relevant to ordinal grading because it accounts for the magnitude of disagreement between severity categories. The difference between accuracy and QWK indicates that the two metrics capture different aspects of performance. The available summary does not include class-wise precision, recall, or a confusion matrix, so detailed analysis of individual DR grades cannot be established from the recorded metrics alone.
+
+For DME classification, the recorded accuracy is 85.76%, with an F1-score of 87.06% and ROC-AUC of 0.9244. These values indicate discrimination within the evaluated test entries, but they should not be interpreted as evidence of performance on an independent clinical population.
+
+The shared backbone allows both tasks to use a common feature extractor, while the separate heads produce task-specific outputs. However, no single-task baseline or controlled ablation is recorded. It is therefore not possible to conclude that multi-task learning improves performance compared with independently trained DR and DME models.
+
+Grad-CAM provides qualitative visualizations of regions associated with selected model outputs. The heatmaps do not establish lesion localization accuracy, and the DME heatmap specifically targets the positive DME class regardless of the predicted binary class. Further evaluation against expert annotations would be required to assess explanation quality.
+
+A major limitation concerns dataset independence. Dataset inspection identified a known exact cross-split duplicate and correlated image variants. The loader uses file-level splitting and does not group by patient, eye, or original photograph. These factors may influence the recorded evaluation. The test metrics should consequently be described as preliminary results on the available split, not as definitive evidence of generalization. Additional evaluation using patient-level or eye-level separation and an independent external dataset is required.
+
+IX. CONCLUSION
+
+This paper presented RetinaXAI, a multi-task explainable deep learning framework for five-class diabetic retinopathy grading and binary diabetic macular edema risk classification from retinal fundus images. The implementation uses an EfficientNet-B3 shared backbone, separate task-specific classification heads, Ben Graham preprocessing, and Grad-CAM visualizations. The recorded evaluation reported a DR QWK of 0.6452 and DME ROC-AUC of 0.9244, among other metrics. However, duplicate and correlated images across data partitions and the absence of patient- or eye-level grouping limit the interpretation of these results. Future work should use leakage-resistant dataset partitioning, independent external validation, class-wise DR analysis, comparison with single-task baselines, and expert assessment of Grad-CAM explanations. The current framework should be regarded as a research prototype rather than a clinically validated diagnostic system.
+
+X. REFERENCES
+
+[1] K. Upreti, A. Kapoor, S. Hundekari, S. Upreti, K. Kaul, S. Kapoor, and A. Tiwari, “Deep Dive Into Diabetic Retinopathy Identification: A Deep Learning Approach with Blood Vessel Segmentation and Lesion Detection,” Journal of Mobile Multimedia, vol. 20, no. 2, pp. 495–524, 2024, doi: 10.13052/jmm1550-4646.20210.
+
+[2] T. Shahzad, M. Saleem, M. S. Farooq, S. Abbas, M. A. Khan, and K. Ouahada, “Developing a Transparent Diagnosis Model for Diabetic Retinopathy Using Explainable AI,” IEEE Access, vol. 12, pp. 149700–149709, 2024, doi: 10.1109/ACCESS.2024.3475550.
+
+[3] K. A. Alavee, M. Hasan, A. H. Zillanee, M. Mostakim, J. Uddin, E. Silva Alvarado, I. de la Torre Díez, I. Ashraf, and M. A. Samad, “Enhancing Early Detection of Diabetic Retinopathy Through the Integration of Deep Learning Models and Explainable Artificial Intelligence,” IEEE Access, vol. 12, pp. 73950–73969, 2024, doi: 10.1109/ACCESS.2024.3405570.
+
+[4] I. Arias-Serrano, P. A. Velásquez-López, L. N. Avila-Briones, F. C. Laurido-Mora, F. Villalba-Meneses, A. Tirado-Espin, J. Cruz-Varela, and D. Almeida-Galárraga, “Artificial Intelligence Based Glaucoma and Diabetic Retinopathy Detection Using MATLAB: Retrained AlexNet Convolutional Neural Network,” F1000Research, vol. 12, article 14, 2023, revised 2024, doi: 10.12688/f1000research.122288.2.
+
+[5] R. M. Wolf et al., “Autonomous Artificial Intelligence Increases Screening and Follow-up for Diabetic Retinopathy in Youth: The ACCESS Randomized Control Trial,” Nature Communications, vol. 15, article 421, 2024, doi: 10.1038/s41467-023-44676-z.
+
+[6] I. Bressler, R. Aviv, D. Margalit, G. Y. Cohen, T. Ianchulev, S. V. Savant, D. J. Ramsey, and Z. Dvey-Aharon, “Autonomous Screening for Diabetic Macular Edema Using Deep Learning Processing of Retinal Images,” Ophthalmology Science, vol. 5, no. 4, article 100722, 2025, doi: 10.1016/j.xops.2025.100722.
+
+[7] S. A. Hussein, A. A. Farouk, and M. M. Saeid, “Intelligent Retinal Disease Detection Using Deep Learning,” Scientific Reports, vol. 15, article 43282, 2025, doi: 10.1038/s41598-025-28376-w.
+
+[8] H. Wu, K. Jin, Y. Jing, W. Shen, Y. C. Tham, X. Pan, V. Koh, A. Grzybowski, and J. Ye, “Diabetic Retinopathy Assessment Through Multitask Learning Approach on Heterogeneous Fundus Image Datasets,” Ophthalmology Science, vol. 5, no. 5, article 100755, 2025, doi: 10.1016/j.xops.2025.100755.
+
+[9] S. Akhtar, S. Aftab, O. Ali, M. Ahmad, M. A. Khan, S. Abbas, and T. M. Ghazal, “A Deep Learning Based Model for Diabetic Retinopathy Grading,” Scientific Reports, vol. 15, article 3763, 2025, doi: 10.1038/s41598-025-87171-9.
+
+[10] O. Iqbal, W. Jadoon, I. A. Khan, M. Afzal et al., “Deep Learning-Based Interpretable Framework for Simultaneous Segmentation of Retinal Multi-lesions and Multi-categorical Disease Classification,” International Journal of Computational Intelligence Systems, vol. 18, article 275, 2025, doi: 10.1007/s44196-025-01021-0.
+
+[11] S. K. R. U. I. Rahat, M. H. Rahman, Y. Arafat, M. Rahaman, M. M. Hasan, and M. A. Amin, “Advancing Diabetic Retinopathy Detection with AI and Deep Learning: Opportunities, Limitations, and Clinical Barriers,” British Journal of Nursing Studies, vol. 5, no. 2, pp. 1–13, 2025, doi: 10.32996/bjns.2025.5.2.1.

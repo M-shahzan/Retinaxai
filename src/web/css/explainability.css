@@ -1,0 +1,611 @@
+/**
+ * RetinaXAI — Explainability Page Stylesheet
+ * Strictly scoped to body.rx-explain-body / .rx-exp-*.
+ * Reuses header, navigation, viewer chrome, segmented tabs, and modal styles
+ * from results.css and upload.css so visual identity is 100% unified.
+ */
+
+body.rx-explain-body {
+  --rx-u-bg: #F9F8FE;
+  --rx-u-ink: #11151B;
+  --rx-u-muted: #5C6573;
+  --rx-u-subtle: #7B8594;
+  --rx-u-coral: #E43F31;
+  --rx-u-coral-hover: #CC3326;
+  --rx-u-border: #D9DFE7;
+  --rx-u-dark: #06080C;
+
+  background-color: var(--rx-u-bg);
+  color: var(--rx-u-ink);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+}
+
+body.rx-explain-body .rx-res-header {
+  padding-top: clamp(0.6rem, 1.3vh, 0.9rem);
+}
+
+body.rx-explain-body .rx-res-topbar {
+  padding-bottom: clamp(0.45rem, 1vh, 0.65rem);
+}
+
+body.rx-explain-body .rx-res-navtab {
+  padding: 0.52rem 0.15rem 0.58rem;
+}
+
+body.rx-explain-body .rx-res-footer {
+  padding: 0.55rem 1.25rem 0.72rem;
+}
+
+.rx-exp-main {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: clamp(0.6rem, 1.4vh, 0.95rem) clamp(1.25rem, 3vw, 2.25rem) clamp(0.35rem, 1vh, 0.65rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.55rem, 1.2vh, 0.78rem);
+}
+
+/* Compact Page Heading */
+.rx-exp-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.rx-exp-title {
+  font-size: clamp(1.42rem, 2.1vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.1;
+  color: var(--rx-u-ink);
+}
+
+.rx-exp-subtitle {
+  font-size: clamp(0.84rem, 1vw, 0.92rem);
+  color: var(--rx-u-muted);
+  line-height: 1.38;
+}
+
+/* Full-width 2-option Segmented Control (matching Overview page) */
+.rx-exp-segtabs {
+  margin-bottom: 0;
+}
+
+.rx-exp-segtabs .rx-seg-tab {
+  padding: 0.5rem 1rem;
+  font-size: 0.88rem;
+}
+
+/* Content panels */
+.rx-exp-panel {
+  display: none;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.2vh, 0.78rem);
+}
+
+.rx-exp-panel.is-active {
+  display: flex;
+  animation: rx-exp-fade 0.22s ease both;
+}
+
+@keyframes rx-exp-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Empty State */
+.rx-exp-empty {
+  display: none;
+  margin: clamp(2rem, 8vh, 4.5rem) auto;
+  max-width: 560px;
+}
+
+.rx-exp-empty.is-visible {
+  display: flex;
+}
+
+/* ==========================================================================
+   Dual Side-by-Side Comparison Viewers
+   ========================================================================== */
+.rx-cmp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 1.5rem);
+  align-items: start;
+}
+
+.rx-cmp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.rx-cmp-viewer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  border-radius: 16px;
+  background-color: #06080C;
+  overflow: hidden;
+  color: #F8FAFC;
+  box-shadow: 0 12px 30px rgba(10, 14, 20, 0.14);
+}
+
+.rx-cmp-viewer:fullscreen {
+  border-radius: 0;
+  height: 100vh;
+}
+
+/* Top bar overlaid inside viewer */
+.rx-cmp-top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.58rem 0.85rem;
+  background: linear-gradient(180deg, rgba(6, 8, 12, 0.82) 0%, rgba(6, 8, 12, 0) 100%);
+}
+
+.rx-cmp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.65rem;
+  border-radius: 7px;
+  background-color: rgba(15, 20, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #F8FAFC;
+  white-space: nowrap;
+}
+
+/* Aspect-matched central comparison stage (avoids excessively wide unused black bars) */
+.rx-cmp-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: clamp(235px, 34vh, 330px);
+  overflow: hidden;
+  background-color: #06080C;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.rx-cmp-viewer:fullscreen .rx-cmp-stage {
+  aspect-ratio: auto;
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+.rx-cmp-stage.is-zoomed {
+  cursor: grab;
+}
+
+.rx-cmp-stage.is-panning {
+  cursor: grabbing;
+}
+
+/* Perfectly aligned base and overlay layers */
+.rx-cmp-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Right-side Grad-CAM layer clipped horizontally at --rx-split (never resized!) */
+.rx-cmp-layer--overlay {
+  clip-path: inset(0 0 0 var(--rx-split, 50%));
+  z-index: 2;
+}
+
+.rx-cmp-img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.rx-cmp-stage.is-panning .rx-cmp-img {
+  transition: none;
+}
+
+.rx-cmp-missing {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(6, 8, 12, 0.86);
+  color: rgba(226, 232, 240, 0.82);
+  font-size: 0.82rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+/* Draggable vertical comparison divider & circular chevron handle */
+.rx-cmp-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--rx-split, 50%);
+  width: 2px;
+  transform: translateX(-50%);
+  background-color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.rx-cmp-handle {
+  position: absolute;
+  top: 50%;
+  left: var(--rx-split, 50%);
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  background-color: #FFFFFF;
+  color: #11151B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  z-index: 6;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.rx-cmp-handle:hover,
+.rx-cmp-handle.is-dragging {
+  transform: translate(-50%, -50%) scale(1.08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.rx-cmp-handle svg {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+/* Bottom bar overlaid inside viewer */
+.rx-cmp-bottom {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.55rem 0.85rem 0.65rem;
+  background: linear-gradient(0deg, rgba(6, 8, 12, 0.84) 0%, rgba(6, 8, 12, 0) 100%);
+}
+
+/* ==========================================================================
+   Feature Attribution Descriptions (Open, minimal, subtle dividers)
+   ========================================================================== */
+.rx-attr-box {
+  padding: 0.68rem 0.95rem;
+  border-radius: 12px;
+  border: 1px solid #E4E9F0;
+  background-color: rgba(255, 255, 255, 0.82);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.rx-attr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.rx-attr-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.rx-attr-icon {
+  color: var(--rx-u-coral);
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rx-attr-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--rx-u-ink);
+}
+
+.rx-attr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.68rem;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background-color: #FDECEB;
+  color: #C8281D;
+  white-space: nowrap;
+}
+
+.rx-attr-pill.is-low {
+  background-color: #ECFDF5;
+  color: #047857;
+}
+
+.rx-attr-desc {
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #4F5968;
+}
+
+/* ==========================================================================
+   Shared Overlay Controls Row (Opacity Slider + JET Activation Scale)
+   ========================================================================== */
+.rx-exp-controls {
+  display: grid;
+  grid-template-columns: 1fr 1px 1.15fr;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 12px;
+  border: 1px solid #E4E9F0;
+  background-color: rgba(255, 255, 255, 0.9);
+}
+
+.rx-exp-controls-divider {
+  width: 1px;
+  height: 28px;
+  background-color: #E2E8F0;
+}
+
+.rx-exp-control-group {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.rx-exp-control-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--rx-u-ink);
+  white-space: nowrap;
+}
+
+.rx-exp-range {
+  flex: 1 1 auto;
+  min-width: 100px;
+  height: 7px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--rx-u-coral) 0%,
+    var(--rx-u-coral) var(--rx-range-pct, 50%),
+    #E2E8F0 var(--rx-range-pct, 50%),
+    #E2E8F0 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.rx-exp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.rx-exp-range::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  border-color: var(--rx-u-coral);
+}
+
+.rx-exp-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+}
+
+.rx-exp-range-val {
+  font-family: var(--rx-font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--rx-u-ink);
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Actual OpenCV COLORMAP_JET gradient used by pytorch_grad_cam.show_cam_on_image */
+.rx-exp-scale-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.rx-exp-scale-end {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #5C6573;
+  white-space: nowrap;
+}
+
+.rx-exp-scale-bar {
+  flex: 1 1 auto;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #000080 0%,
+    #0000FF 14%,
+    #0080FF 28%,
+    #00FFFF 42%,
+    #80FF80 56%,
+    #FFFF00 70%,
+    #FF8000 84%,
+    #FF0000 94%,
+    #800000 100%
+  );
+}
+
+/* Accessible focus outlines */
+body.rx-explain-body a:focus-visible,
+body.rx-explain-body button:focus-visible,
+body.rx-explain-body input[type="range"]:focus-visible {
+  outline: 2.5px solid var(--rx-u-coral);
+  outline-offset: 2px;
+}
+
+body.rx-explain-body .rx-cmp-viewer button:focus-visible {
+  outline-color: #FFFFFF;
+}
+
+/* Legacy Lesion Candidates Container (preserved functionality without redesign) */
+.rx-lesions-legacy-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rx-space-6);
+}
+
+/* ==========================================================================
+   Responsive Design
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .rx-cmp-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .rx-cmp-stage {
+    max-height: 440px;
+  }
+
+  .rx-exp-controls {
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+  }
+
+  .rx-exp-controls-divider {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .rx-exp-main {
+    padding: 0.85rem 1rem 1rem;
+  }
+
+  .rx-exp-scale-end {
+    font-size: 0.72rem;
+  }
+
+  .rx-exp-control-group {
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .rx-exp-scale-wrap {
+    width: 100%;
+    flex: 1 0 100%;
+  }
+
+  .rx-exp-range {
+    flex: 1 1 60%;
+  }
+}
+
+/* Short Desktop / Laptop fit (e.g. 1280x720) */
+@media (max-height: 760px) and (min-width: 1025px) {
+  .rx-exp-main {
+    padding-top: 0.5rem;
+    padding-bottom: 0.25rem;
+    gap: 0.5rem;
+  }
+
+  .rx-exp-title {
+    font-size: 1.4rem;
+  }
+
+  .rx-exp-subtitle {
+    font-size: 0.82rem;
+  }
+
+  .rx-cmp-stage {
+    max-height: 30vh;
+  }
+
+  .rx-attr-box {
+    padding: 0.55rem 0.85rem;
+  }
+
+  .rx-exp-controls {
+    padding: 0.55rem 1rem;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  body.rx-explain-body *,
+  .rx-cmp-img,
+  .rx-exp-panel,
+  .rx-cmp-handle {
+    animation: none !important;
+    transition: none !important;
+  }
+}

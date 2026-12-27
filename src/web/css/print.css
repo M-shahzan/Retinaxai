@@ -1,0 +1,151 @@
+/**
+ * RetinaXAI — Dedicated Print / Save as PDF Stylesheet
+ * A4 portrait formatting with crisp vector output, repeating table headers,
+ * clean page breaks, and zero application chrome.
+ */
+
+@page {
+  size: A4 portrait;
+  margin: 13mm 14mm 16mm;
+
+  @bottom-left {
+    content: "RetinaXAI Research Platform · Research Use Only";
+    font-family: "Inter", "Plus Jakarta Sans", Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #64748B;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "Inter", "Plus Jakarta Sans", Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #64748B;
+  }
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide all application chrome, waves, navigation, toolbars, modals & empty states */
+  .rx-res-header,
+  .rx-res-waves,
+  .rx-res-footer,
+  .rx-header,
+  .rx-footer,
+  .rx-nav-actions,
+  .rx-mobile-drawer,
+  .rx-rep-toolbar,
+  .rx-rep-empty,
+  .rx-modal-backdrop,
+  .rx-no-print,
+  button {
+    display: none !important;
+  }
+
+  html,
+  body,
+  body.rx-report-body {
+    background: #FFFFFF !important;
+    color: #11151B !important;
+    font-size: 9.5pt !important;
+    line-height: 1.45 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+  }
+
+  .rx-res-shell,
+  .rx-rep-main {
+    display: block !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+  }
+
+  .rx-rep-sheet,
+  .rx-rep-sheet.is-visible {
+    display: block !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+  }
+
+  .rx-rep-doc-header {
+    padding-bottom: 10pt !important;
+    margin-bottom: 12pt !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .rx-rep-section {
+    padding-bottom: 11pt !important;
+    margin-bottom: 11pt !important;
+    border-bottom: 0.75pt solid #CBD5E1 !important;
+  }
+
+  /* Keep headings attached to their content */
+  h1, h2, h3,
+  .rx-rep-sec-head,
+  .rx-rep-subhead {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  /* Prevent awkward splits on compact grids, image rows, and small blocks */
+  .rx-rep-meta-grid,
+  .rx-rep-summary-grid,
+  .rx-rep-dme-block,
+  .rx-rep-img-row,
+  .rx-rep-scale-row,
+  .rx-rep-lesion-metrics,
+  .rx-rep-lesion-frame,
+  .rx-rep-spec-grid,
+  .rx-rep-doc-footer,
+  .rx-rep-priority-row {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Ensure multi-page tables repeat headers cleanly */
+  .rx-rep-table-wrap {
+    overflow: visible !important;
+  }
+
+  .rx-rep-table {
+    font-size: 8.2pt !important;
+  }
+
+  .rx-rep-table thead {
+    display: table-header-group !important;
+  }
+
+  .rx-rep-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .rx-rep-fig-frame {
+    aspect-ratio: 4 / 3 !important;
+    border: 0.5pt solid #CBD5E1 !important;
+  }
+
+  .rx-rep-img-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8pt !important;
+  }
+
+  .rx-rep-lesion-layout {
+    grid-template-columns: 42% 1fr !important;
+    gap: 12pt !important;
+  }
+}

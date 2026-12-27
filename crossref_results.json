@@ -1,0 +1,213 @@
+{
+  "10.13052/jmm1550-4646.20210": {
+    "title": "Deep Dive Into Diabetic Retinopathy Identification: A Deep Learning Approach with Blood Vessel Segmentation and Lesion Detection",
+    "authors": [
+      "Kamal Upreti",
+      "Anmol Kapoor",
+      "Sheela Hundekari",
+      "Shitiz Upreti",
+      "Kajal Kaul",
+      "Shreya Kapoor",
+      "Akhilesh Tiwari"
+    ],
+    "container": "Journal of Mobile Multimedia",
+    "year": 2024,
+    "volume": "",
+    "issue": "",
+    "page": "495-524",
+    "article_number": "",
+    "status": "FOUND"
+  },
+  "10.1109/ACCESS.2024.3475550": {
+    "title": "Developing a Transparent Diagnosis Model for Diabetic Retinopathy Using Explainable AI",
+    "authors": [
+      "Tariq Shahzad",
+      "Muhammad Saleem",
+      "Muhammad Sajid Farooq",
+      "Sagheer Abbas",
+      "Muhammad Adnan Khan",
+      "Khmaies Ouahada"
+    ],
+    "container": "IEEE Access",
+    "year": 2024,
+    "volume": "12",
+    "issue": "",
+    "page": "149700-149709",
+    "article_number": "",
+    "status": "FOUND"
+  },
+  "10.1109/ACCESS.2024.3405570": {
+    "title": "Enhancing Early Detection of Diabetic Retinopathy Through the Integration of Deep Learning Models and Explainable Artificial Intelligence",
+    "authors": [
+      "Kazi Ahnaf Alavee",
+      "Mehedi Hasan",
+      "Abu Hasnayen Zillanee",
+      "Moin Mostakim",
+      "Jia Uddin",
+      "Eduardo Silva Alvarado",
+      "Isabel de la Torre Diez",
+      "Imran Ashraf",
+      "Md Abdus Samad"
+    ],
+    "container": "IEEE Access",
+    "year": 2024,
+    "volume": "12",
+    "issue": "",
+    "page": "73950-73969",
+    "article_number": "",
+    "status": "FOUND"
+  },
+  "10.12688/f1000research.122288.2": {
+    "title": "Artificial intelligence based glaucoma and diabetic retinopathy detection using MATLAB \u2014 retrained AlexNet convolutional neural network",
+    "authors": [
+      "Isaac Arias-Serrano",
+      "Paolo A. Vel\u00e1squez-L\u00f3pez",
+      "Laura N. Avila-Briones",
+      "Fanny C. Laurido-Mora",
+      "Fernando Villalba-Meneses",
+      "Andr\u00e9s Tirado-Espin",
+      "Jonathan Cruz-Varela",
+      "Diego Almeida-Gal\u00e1rraga"
+    ],
+    "container": "F1000Research",
+    "year": 2024,
+    "volume": "12",
+    "issue": "",
+    "page": "14",
+    "article_number": "",
+    "status": "FOUND"
+  },
+  "10.1038/s41467-023-44676-z": {
+    "title": "Autonomous artificial intelligence increases screening and follow-up for diabetic retinopathy in youth: the ACCESS randomized control trial",
+    "authors": [
+      "Risa M. Wolf",
+      "Roomasa Channa",
+      "T. Y. Alvin Liu",
+      "Anum Zehra",
+      "Lee Bromberger",
+      "Dhruva Patel",
+      "Ajaykarthik Ananthakrishnan",
+      "Elizabeth A. Brown",
+      "Laura Prichett",
+      "Harold P. Lehmann",
+      "Michael D. Abramoff"
+    ],
+    "container": "Nature Communications",
+    "year": 2024,
+    "volume": "15",
+    "issue": "1",
+    "page": "",
+    "article_number": "421",
+    "status": "FOUND"
+  },
+  "10.1016/j.xops.2025.100722": {
+    "title": "Autonomous Screening for Diabetic Macular Edema Using Deep Learning Processing of Retinal Images",
+    "authors": [
+      "Idan Bressler",
+      "Rachelle Aviv",
+      "Danny Margalit",
+      "Gal Yaakov Cohen",
+      "Tsontcho Ianchulev",
+      "Shravan V. Savant",
+      "David J. Ramsey",
+      "Zack Dvey-Aharon"
+    ],
+    "container": "Ophthalmology Science",
+    "year": 2025,
+    "volume": "5",
+    "issue": "4",
+    "page": "100722",
+    "article_number": "100722",
+    "status": "FOUND"
+  },
+  "10.1038/s41598-025-28376-w": {
+    "title": "Intelligent retinal disease detection using deep learning",
+    "authors": [
+      "Shereen A. Hussein",
+      "Ahd A. Farouk",
+      "Mary Monir Saeid"
+    ],
+    "container": "Scientific Reports",
+    "year": 2025,
+    "volume": "15",
+    "issue": "1",
+    "page": "",
+    "article_number": "43282",
+    "status": "FOUND"
+  },
+  "10.1016/j.xops.2025.100755": {
+    "title": "Diabetic Retinopathy Assessment through Multitask Learning Approach on Heterogeneous Fundus Image Datasets",
+    "authors": [
+      "Hongkang Wu",
+      "Kai Jin",
+      "Yiyang Jing",
+      "Wenyue Shen",
+      "Yih Chung Tham",
+      "Xiangji Pan",
+      "Victor Koh",
+      "Andrzej Grzybowski",
+      "Juan Ye"
+    ],
+    "container": "Ophthalmology Science",
+    "year": 2025,
+    "volume": "5",
+    "issue": "5",
+    "page": "100755",
+    "article_number": "100755",
+    "status": "FOUND"
+  },
+  "10.1038/s41598-025-87171-9": {
+    "title": "A deep learning based model for diabetic retinopathy grading",
+    "authors": [
+      "Samia Akhtar",
+      "Shabib Aftab",
+      "Oualid Ali",
+      "Munir Ahmad",
+      "Muhammad Adnan Khan",
+      "Sagheer Abbas",
+      "Taher M. Ghazal"
+    ],
+    "container": "Scientific Reports",
+    "year": 2025,
+    "volume": "15",
+    "issue": "1",
+    "page": "",
+    "article_number": "3763",
+    "status": "FOUND"
+  },
+  "10.1007/s44196-025-01021-0": {
+    "title": "Deep Learning-Based Interpretable Framework for Simultaneous Segmentation of Retinal Multi-lesions and Multi-categorical Disease Classification",
+    "authors": [
+      "Omer Iqbal",
+      "Waqas Jadoon",
+      "Iftikhar Ahmed Khan",
+      "Mehtab Afzal",
+      "Afnan Aldhahri"
+    ],
+    "container": "International Journal of Computational Intelligence Systems",
+    "year": 2025,
+    "volume": "18",
+    "issue": "1",
+    "page": "",
+    "article_number": "275",
+    "status": "FOUND"
+  },
+  "10.32996/bjns.2025.5.2.1": {
+    "title": "Advancing Diabetic Retinopathy Detection with AI and Deep Learning: Opportunities,\u00a0Limitations, and Clinical Barriers",
+    "authors": [
+      "SK Rakib Ul Islam Rahat",
+      "MD HABIBUR RAHMAN",
+      "Yasin Arafat",
+      "Mustafizur Rahaman",
+      "Md Minzamul Hasan",
+      "Md Al Amin"
+    ],
+    "container": "British Journal of Nursing Studies",
+    "year": 2025,
+    "volume": "5",
+    "issue": "2",
+    "page": "01-13",
+    "article_number": "",
+    "status": "FOUND"
+  }
+}

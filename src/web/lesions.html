@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RetinaXAI — Lesion Candidate Analysis</title>
+  <meta name="description" content="Activation-derived lesion candidate detection and morphological estimation from multi-scale Grad-CAM++ maps.">
+  
+  <link rel="stylesheet" href="/css/design-tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+</head>
+<body>
+
+  <!-- Shared Navbar Container -->
+  <div id="rxNavbarContainer"></div>
+
+  <!-- Main Content -->
+  <main class="rx-main-content">
+    <div class="rx-container">
+
+      <!-- Page Header -->
+      <header class="rx-page-header">
+        <div class="rx-page-header-row">
+          <div>
+            <div class="rx-page-label">
+              <span class="material-symbols-outlined" style="font-size: 16px;">grain</span>
+              <span>Morphological Localization</span>
+            </div>
+            <h1 class="rx-page-title">Lesion Candidate Analysis</h1>
+            <p class="rx-page-desc">
+              Activation-derived spatial localization, bounding box estimates, and area metrics extracted from fused Grad-CAM++ convolutional attention maps.
+            </p>
+          </div>
+          <div style="display: flex; align-items: center; gap: var(--rx-space-3);">
+            <a href="/workspace" class="rx-btn rx-btn-outline rx-btn-sm">
+              <span class="material-symbols-outlined" style="font-size: 16px;">arrow_back</span>
+              <span>Back to Workspace</span>
+            </a>
+            <span id="rxCaseIdBadge" class="rx-badge rx-badge-neutral">No Active Case</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Empty State Fallback -->
+      <div id="rxLesionEmpty" class="rx-empty-state">
+        <div class="rx-empty-icon">
+          <span class="material-symbols-outlined">grain</span>
+        </div>
+        <div class="rx-empty-title">No Analysis Loaded</div>
+        <p class="rx-empty-text">
+          Lesion candidate localization requires an active retinal image analysis. Return to the Workspace to process a fundus scan first.
+        </p>
+        <a href="/workspace" class="rx-btn rx-btn-primary">
+          <span class="material-symbols-outlined">biotech</span>
+          <span>Go to Workspace</span>
+        </a>
+      </div>
+
+      <!-- Main Lesion Inspection Content -->
+      <div id="rxLesionContent" style="display: none; flex-direction: column; gap: var(--rx-space-8);">
+
+        <!-- Mandatory Scientific Disclaimer Banner (Correction #6) -->
+        <div class="rx-alert rx-alert-warning" style="border-radius: var(--rx-radius-lg);">
+          <span class="material-symbols-outlined rx-alert-icon">info</span>
+          <div>
+            <strong>Scientific & Clinical Notice:</strong> All candidate counts, bounding boxes, areas, and attention measurements presented below are <strong>activation-derived mathematical estimates</strong> extracted via Otsu thresholding of convolutional Grad-CAM++ feature maps. They are <strong>not</strong> pixel-wise expert annotations, segmentation ground truths, or clinically confirmed lesion findings.
+          </div>
+        </div>
+
+        <!-- Metric Summary Cards -->
+        <div class="rx-grid-4">
+          <div class="rx-metric-card">
+            <span class="rx-metric-label">Estimated Candidates</span>
+            <div id="rxLesionCount" class="rx-metric-value">0</div>
+            <span class="rx-metric-sub">Activation Clusters</span>
+          </div>
+          <div class="rx-metric-card">
+            <span class="rx-metric-label">Peak Attention</span>
+            <div id="rxPeakAttention" class="rx-metric-value">0.0%</div>
+            <span class="rx-metric-sub">Maximum Activation Intensity</span>
+          </div>
+          <div class="rx-metric-card">
+            <span class="rx-metric-label">Cumulative Area</span>
+            <div id="rxTotalArea" class="rx-metric-value">0 px</div>
+            <span class="rx-metric-sub">Estimated Activation Footprint</span>
+          </div>
+          <div class="rx-metric-card">
+            <span class="rx-metric-label">Otsu Cutoff</span>
+            <div id="rxOtsuCutoff" class="rx-metric-value">0.00</div>
+            <span class="rx-metric-sub">Adaptive Attention Threshold</span>
+          </div>
+        </div>
+
+        <!-- 2-Column Visual & Tabular Layout -->
+        <div class="rx-grid-2">
+
+          <!-- Left Column: Detection Overlay Viewer -->
+          <div class="rx-card">
+            <div class="rx-card-header">
+              <div class="rx-card-title">
+                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--rx-clinical-green);">center_focus_weak</span>
+                <span>Spatial Bounding Box Overlay</span>
+              </div>
+              <span class="rx-badge rx-badge-neutral">Activation-Derived</span>
+            </div>
+            <div class="rx-card-body" style="padding: var(--rx-space-4);">
+              <div style="aspect-ratio: 1; background-color: var(--rx-dark-surface); border-radius: var(--rx-radius-md); overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative;">
+                <img id="rxImgDetections" src="" alt="Lesion Candidate Bounding Box Overlay" style="width: 100%; height: 100%; object-fit: contain;">
+              </div>
+              <div style="margin-top: var(--rx-space-3); font-size: var(--rx-text-xs); color: var(--rx-text-secondary); display: flex; justify-content: space-between;">
+                <span>Green/Amber Bounding Boxes = Attention Clusters</span>
+                <span>Tissue Mask Applied</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Candidate Taxonomy & Breakdown -->
+          <div class="rx-card">
+            <div class="rx-card-header">
+              <div class="rx-card-title">
+                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--rx-primary-accent);">category</span>
+                <span>Taxonomy Distribution</span>
+              </div>
+              <span class="rx-badge rx-badge-neutral">Morphology</span>
+            </div>
+            <div class="rx-card-body">
+              <div style="margin-bottom: var(--rx-space-4);">
+                <div style="font-size: var(--rx-text-xs); font-weight: 600; text-transform: uppercase; color: var(--rx-text-secondary); margin-bottom: var(--rx-space-3); letter-spacing: 0.05em;">
+                  Candidate Classification Breakdown
+                </div>
+                <div id="rxTaxonomyList" style="display: flex; flex-direction: column; gap: var(--rx-space-3);">
+                  <!-- Dynamic items -->
+                </div>
+              </div>
+
+              <div style="border-top: 1px solid var(--rx-border-color); padding-top: var(--rx-space-4);">
+                <div style="font-size: var(--rx-text-xs); font-weight: 600; text-transform: uppercase; color: var(--rx-text-secondary); margin-bottom: var(--rx-space-2);">
+                  Morphological Analysis Parameters
+                </div>
+                <ul style="padding-left: var(--rx-space-5); font-size: var(--rx-text-xs); color: var(--rx-text-secondary); line-height: 1.6;">
+                  <li>Connected components extraction with minimum area filter (5 px).</li>
+                  <li>Multi-scale fused CAM blending DR and DME high-level feature activations.</li>
+                  <li>Per-candidate bounding box normalization against retinal diameter.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Detailed Candidate Table -->
+        <div class="rx-card">
+          <div class="rx-card-header">
+            <div class="rx-card-title">
+              <span class="material-symbols-outlined" style="font-size: 18px; color: var(--rx-clinical-blue);">table_chart</span>
+              <span>Activation-Derived Candidate Register</span>
+            </div>
+            <span class="rx-badge rx-badge-neutral">Estimated Metrics</span>
+          </div>
+          <div class="rx-card-body" style="padding: 0;">
+            <div class="rx-table-container" style="border: none; border-radius: 0;">
+              <table class="rx-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Candidate Type</th>
+                    <th>Bounding Box (X, Y, W, H)</th>
+                    <th>Estimated Area</th>
+                    <th>Peak Activation</th>
+                    <th>Centroid (X, Y)</th>
+                  </tr>
+                </thead>
+                <tbody id="rxCandidatesTableBody">
+                  <tr>
+                    <td colspan="6" style="text-align: center; color: var(--rx-text-muted); padding: var(--rx-space-6);">
+                      No lesion candidates detected or loaded.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Shared Footer Container -->
+  <div id="rxFooterContainer"></div>
+
+  <!-- Scripts -->
+  <script src="/js/analysis-state.js"></script>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/navigation.js"></script>
+  <script src="/js/pages/lesions.js"></script>
+</body>
+</html>

@@ -69,11 +69,11 @@ def validate_fundus_image(img: np.ndarray) -> Tuple[bool, str]:
         Tuple of (is_valid: bool, message: str).
     """
     if not isinstance(img, np.ndarray) or img.ndim != 3 or img.shape[2] != 3:
-        return False, "Non-retinal image: Image must be a 3-channel RGB photograph."
+        return False, "Please upload a standard color (RGB) fundus photo."
 
     h, w = img.shape[:2]
     if h < 100 or w < 100:
-        return False, f"Non-retinal image: Image resolution too low ({w}x{h}). Minimum required: 100x100."
+        return False, f"Image is too small ({w}×{h} px). Minimum size is 100×100 px."
 
     # 1. Identify active illuminated tissue
     lum = 0.299 * img[:, :, 0] + 0.587 * img[:, :, 1] + 0.114 * img[:, :, 2]
@@ -81,11 +81,11 @@ def validate_fundus_image(img: np.ndarray) -> Tuple[bool, str]:
     active_pct = float(np.mean(active_mask))
 
     if active_pct < 0.10:
-        return False, "Non-retinal image: Overly dark or blank field."
+        return False, "Image is too dark or blank. Upload a clear retinal photo."
 
     active_pixels = img[active_mask]
     if len(active_pixels) == 0:
-        return False, "Non-retinal image: No illuminated retinal tissue detected."
+        return False, "No retinal tissue detected. Upload a clear eye scan."
 
     r_mean = float(np.mean(active_pixels[:, 0]))
     g_mean = float(np.mean(active_pixels[:, 1]))
@@ -93,18 +93,18 @@ def validate_fundus_image(img: np.ndarray) -> Tuple[bool, str]:
 
     # Overexposed / pure white
     if r_mean > 248 and g_mean > 248 and b_mean > 248:
-        return False, "Non-retinal image: Overexposed or blank white image."
+        return False, "Image is too bright or blank. Upload a clear retinal photo."
 
     # 2. Retinal Chromatic Dominance: Choroidal hemoglobin causes significant red dominance
     rb_ratio = r_mean / max(b_mean, 1.0)
     if rb_ratio < 1.35:
-        return False, f"Non-retinal image: Invalid chromatic profile (R/B ratio {rb_ratio:.2f} < 1.35). Retinal fundus requires hemoglobin red-channel dominance."
+        return False, "Not a retinal fundus photo. Please upload a valid eye scan."
 
     if r_mean < g_mean * 0.90:
-        return False, "Non-retinal image: Invalid chromatic balance. Green channel exceeds red channel."
+        return False, "Not a retinal fundus photo. Please upload a valid eye scan."
 
     if r_mean < 30:
-        return False, "Non-retinal image: Insufficient optical illumination."
+        return False, "Image is too dark. Upload a properly lit retinal photo."
 
     # 3. HSV Non-Retinal Hue Spectrum Check
     # Retinal hues are strictly red/orange/warm-yellow (OpenCV Hue < 24 or > 165)
@@ -119,14 +119,14 @@ def validate_fundus_image(img: np.ndarray) -> Tuple[bool, str]:
     non_retinal_pct = float(np.mean(non_retinal_mask))
 
     if non_retinal_pct > 0.08:
-        return False, f"Non-retinal image: Foreign color spectrum detected ({non_retinal_pct*100:.1f}% non-retinal blue/green/purple hues)."
+        return False, "Not a retinal fundus photo. Unexpected colors detected."
 
     # 4. Green-channel vascular texture variance
     g_std = float(np.std(active_pixels[:, 1]))
     if g_std < 5.5:
-        return False, "Non-retinal image: Flat artificial color detected; lacks retinal microvascular structures."
+        return False, "Image appears flat or synthetic. Upload a real fundus photo."
 
-    return True, "Valid retinal fundus photograph."
+    return True, "Valid retinal fundus image."
 
 
 def crop_retina_circle(img: np.ndarray, tol: int = 7) -> np.ndarray:

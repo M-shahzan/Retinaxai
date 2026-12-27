@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RetinaXAI — Clinical Report</title>
+  <meta name="description" content="Structured RetinaXAI retinal image analysis report with predictions, explainability, activation-derived candidate analysis, and PDF/JSON export.">
+
+  <link rel="stylesheet" href="/css/design-tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/upload.css">
+  <link rel="stylesheet" href="/css/results.css">
+  <link rel="stylesheet" href="/css/report.css">
+  <link rel="stylesheet" href="/css/print.css" media="print">
+</head>
+<body class="rx-report-body">
+
+  <div class="rx-res-shell">
+
+    <!-- Subtle bottom pale-coral waves (outside report document, hidden on print) -->
+    <svg class="rx-res-waves" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,74 C104,64 210,114 334,136 L0,140 Z" fill="#FBE4E8"/>
+      <path d="M960,140 C1100,124 1196,62 1326,38 C1382,28 1418,32 1440,42 L1440,140 Z" fill="#FBE4E8"/>
+      <path d="M1080,140 C1190,118 1266,76 1364,60 C1400,54 1424,56 1440,62 L1440,140 Z" fill="#F6CFD6" opacity="0.5"/>
+    </svg>
+
+    <!-- Shared Header & 3-Tab Navigation (hidden on print) -->
+    <header class="rx-res-header">
+      <div class="rx-res-topbar">
+        <a href="/" class="rx-upload-brand" aria-label="Back to RetinaXAI welcome page">
+          <span class="rx-upload-brand-mark" aria-hidden="true">R</span>
+          <span class="rx-upload-brand-text">
+            <span class="rx-upload-brand-name">Retina<span>XAI</span></span>
+            <span class="rx-upload-brand-tag">Medical AI Research</span>
+          </span>
+        </a>
+
+        <div class="rx-res-topbar-actions">
+          <button type="button" id="rxModelInfoBtn" class="rx-upload-info-btn" aria-haspopup="dialog" aria-controls="rxModelInfoModal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/>
+              <line x1="12" y1="11" x2="12" y2="16.5"/>
+              <circle cx="12" cy="7.5" r="0.65" fill="currentColor" stroke="none"/>
+            </svg>
+            <span>Model Information</span>
+          </button>
+          <span class="rx-res-divider-v" aria-hidden="true"></span>
+          <button type="button" id="rxNewAnalysisBtn" class="rx-res-new-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>New Analysis</span>
+          </button>
+        </div>
+      </div>
+
+      <nav class="rx-res-navrow" aria-label="Analysis navigation">
+        <div class="rx-res-navtabs">
+          <a href="/workspace" class="rx-res-navtab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/>
+              <circle cx="12" cy="12" r="2.8"/>
+            </svg>
+            <span>Overview</span>
+          </a>
+          <a href="/explainability" class="rx-res-navtab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.8 20.5 7.5v9L12 21.2 3.5 16.5v-9L12 2.8z"/>
+              <path d="M12 12 20.5 7.5"/>
+              <path d="M12 12v9.2"/>
+              <path d="M12 12 3.5 7.5"/>
+            </svg>
+            <span>Explainability</span>
+          </a>
+          <a href="/report" class="rx-res-navtab is-active" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2.8H6.5a2 2 0 0 0-2 2v14.4a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8.3L14 2.8z"/>
+              <polyline points="14 2.8 14 8.3 19.5 8.3"/>
+              <line x1="8.5" y1="13" x2="15.5" y2="13"/>
+              <line x1="8.5" y1="16.8" x2="13.5" y2="16.8"/>
+            </svg>
+            <span>Clinical Report</span>
+          </a>
+        </div>
+
+        <span id="rxCaseIdBadge" class="rx-res-case-id">Case: --</span>
+      </nav>
+    </header>
+
+    <!-- Main Document Area -->
+    <main class="rx-rep-main">
+
+      <!-- Compact Toolbar Above Document (Hidden on Print) -->
+      <div class="rx-rep-toolbar rx-no-print">
+        <div class="rx-rep-toolbar-heading">
+          <h1 class="rx-rep-toolbar-title">Analysis Report</h1>
+          <p class="rx-rep-toolbar-sub">Standalone research report summarizing model outputs, visual attribution, and study limitations.</p>
+        </div>
+        <div class="rx-rep-toolbar-actions">
+          <button type="button" id="rxExportJsonBtn" class="rx-rep-btn rx-rep-btn--outline" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Export JSON</span>
+          </button>
+          <button type="button" id="rxPrintBtn" class="rx-rep-btn rx-rep-btn--primary" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="8"/>
+            </svg>
+            <span>Print / Save as PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State Fallback -->
+      <div id="rxReportEmpty" class="rx-empty-state rx-rep-empty">
+        <div class="rx-empty-icon">
+          <span class="material-symbols-outlined">description</span>
+        </div>
+        <div class="rx-empty-title">No Analysis Loaded</div>
+        <p class="rx-empty-text">
+          There is no completed analysis in your current session to generate a report from. Upload a fundus image or select a benchmark case in Overview.
+        </p>
+        <a href="/workspace" class="rx-res-new-btn" style="text-decoration: none;">Go to Overview</a>
+      </div>
+
+      <!-- Centered White Research Report Sheet -->
+      <article id="rxReportSheet" class="rx-rep-sheet" aria-label="Retinal Image Analysis Report">
+
+        <!-- Document Header -->
+        <header class="rx-rep-doc-header">
+          <div class="rx-rep-doc-top">
+            <div>
+              <div class="rx-rep-brand-row">
+                <span class="rx-rep-brand-mark" aria-hidden="true">R</span>
+                <div>
+                  <div class="rx-rep-brand-name">Retina<span>XAI</span></div>
+                  <span class="rx-rep-brand-tag">Explainable Retinal AI Research Platform</span>
+                </div>
+              </div>
+              <h2 class="rx-rep-doc-title">Retinal Image Analysis Report</h2>
+              <p class="rx-rep-doc-desc">Multi-task Diabetic Retinopathy grading and fundus-based Diabetic Macular Edema risk assessment.</p>
+            </div>
+
+            <div class="rx-rep-doc-meta">
+              <span class="rx-rep-research-tag">Research Use Only</span>
+              <span id="rxRepModelVersion">Platform Version: --</span>
+              <span id="rxReportTimestamp">Generated: --</span>
+            </div>
+          </div>
+
+          <p class="rx-rep-doc-note">
+            <strong>Disclaimer:</strong> This document reports experimental AI-generated research predictions produced by an uncertified model. Findings do not constitute a clinical diagnosis and require verification by a qualified eye-care professional.
+          </p>
+        </header>
+
+        <!-- 01 — Examination Metadata -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">01</span>
+            <h3 class="rx-rep-sec-title">Examination Metadata</h3>
+          </div>
+          <div class="rx-rep-meta-grid">
+            <div class="rx-rep-meta-item">
+              <span class="rx-rep-meta-label">Case Identifier</span>
+              <span id="rxRepCaseId" class="rx-rep-meta-val rx-rep-meta-val--mono">--</span>
+            </div>
+            <div class="rx-rep-meta-item">
+              <span class="rx-rep-meta-label">Image Resolution</span>
+              <span id="rxRepResolution" class="rx-rep-meta-val rx-rep-meta-val--mono">--</span>
+            </div>
+            <div class="rx-rep-meta-item">
+              <span class="rx-rep-meta-label">File Format</span>
+              <span id="rxRepFormat" class="rx-rep-meta-val rx-rep-meta-val--mono">--</span>
+            </div>
+            <div class="rx-rep-meta-item">
+              <span class="rx-rep-meta-label">Image Validation Status</span>
+              <span id="rxRepValidation" class="rx-rep-meta-val">--</span>
+            </div>
+            <div class="rx-rep-meta-item">
+              <span class="rx-rep-meta-label">Screening Policy</span>
+              <span id="rxRepPolicy" class="rx-rep-meta-val">--</span>
+            </div>
+            <div class="rx-rep-meta-item">
+              <span class="rx-rep-meta-label">Applied Decision Thresholds</span>
+              <span id="rxRepThresholds" class="rx-rep-meta-val rx-rep-meta-val--mono">--</span>
+            </div>
+            <div class="rx-rep-meta-item rx-rep-meta-item--wide">
+              <span class="rx-rep-meta-label">Analysis Timestamp</span>
+              <span id="rxRepAnalysisTime" class="rx-rep-meta-val rx-rep-meta-val--mono">--</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 02 — Analysis Summary -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">02</span>
+            <h3 class="rx-rep-sec-title">Analysis Summary</h3>
+          </div>
+          <div class="rx-rep-summary-grid">
+            <div class="rx-rep-sum-item rx-rep-sum-item--accent">
+              <span class="rx-rep-sum-label">Predicted DR Severity</span>
+              <span id="rxRepSumDr" class="rx-rep-sum-val">--</span>
+              <span id="rxRepSumDrProb" class="rx-rep-sum-sub">Predicted class probability: --</span>
+            </div>
+            <div class="rx-rep-sum-item">
+              <span class="rx-rep-sum-label">DME Risk Assessment</span>
+              <span id="rxRepSumDmeScore" class="rx-rep-sum-val">--</span>
+              <span id="rxRepSumDmeLabel" class="rx-rep-sum-sub">--</span>
+            </div>
+            <div class="rx-rep-sum-strip">
+              <div>
+                <div class="rx-rep-meta-label">Suggested Screening Priority</div>
+                <div id="rxRepSumPriority" class="rx-rep-sum-compact-val">--</div>
+              </div>
+              <div>
+                <div class="rx-rep-meta-label">Risk Tier</div>
+                <div id="rxRepSumRiskTier" class="rx-rep-sum-compact-val">--</div>
+              </div>
+              <div>
+                <div class="rx-rep-meta-label">Estimated Candidate Regions</div>
+                <div id="rxRepSumCandidates" class="rx-rep-sum-compact-val">--</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 03 — Detailed Model Predictions -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">03</span>
+            <h3 class="rx-rep-sec-title">Detailed Model Predictions</h3>
+          </div>
+
+          <div class="rx-rep-subhead">Diabetic Retinopathy Severity (5-Class Output)</div>
+          <p id="rxRepDrLead" class="rx-rep-lead-line">
+            Model softmax probability distribution across the five International Clinical Diabetic Retinopathy severity levels. Probabilities are uncalibrated model scores, not diagnostic certainty.
+          </p>
+          <div class="rx-rep-table-wrap">
+            <table class="rx-rep-table">
+              <thead>
+                <tr>
+                  <th>Grade</th>
+                  <th>Clinical Stage</th>
+                  <th class="rx-rep-th-num">Model Probability</th>
+                </tr>
+              </thead>
+              <tbody id="rxRepDrTable"></tbody>
+            </table>
+          </div>
+
+          <div class="rx-rep-subhead">Diabetic Macular Edema (DME) Risk Assessment</div>
+          <div class="rx-rep-dme-block">
+            <div>
+              <div class="rx-rep-dme-score-line">
+                <span id="rxRepDmeScore" class="rx-rep-dme-score">--</span>
+                <span id="rxRepDmeStatus" class="rx-rep-dme-status">--</span>
+              </div>
+              <div id="rxRepDmeThreshold" class="rx-rep-dme-meta">Applied threshold: --</div>
+            </div>
+            <p class="rx-rep-prose">
+              Output represents a fundus-based binary risk score produced by the model's DME sigmoid head (not a confirmed OCT-verified diagnosis of macular edema). Scores at or above the applied policy threshold are classified as <strong>DME Risk Detected</strong>.
+            </p>
+          </div>
+        </section>
+
+        <!-- 04 — Clinical Interpretation & Recommendations -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">04</span>
+            <h3 class="rx-rep-sec-title">Clinical Interpretation &amp; Recommendations</h3>
+          </div>
+          <div class="rx-rep-interp-grid">
+            <p id="rxRepInterpText" class="rx-rep-prose">--</p>
+            <p id="rxRepUncertaintyText" class="rx-rep-uncertainty"></p>
+
+            <div class="rx-rep-priority-row">
+              <span class="rx-rep-priority-label">Suggested Screening Priority</span>
+              <span id="rxRepPriorityText" class="rx-rep-priority-val">--</span>
+            </div>
+
+            <div>
+              <div class="rx-rep-subhead">Suggested Evaluation &amp; Follow-Up Guidance</div>
+              <ul id="rxRepRecommendations" class="rx-rep-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 05 — Visual Explainability -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">05</span>
+            <h3 class="rx-rep-sec-title">Visual Explainability (Grad-CAM)</h3>
+          </div>
+
+          <div class="rx-rep-img-row">
+            <figure class="rx-rep-fig">
+              <div class="rx-rep-fig-frame">
+                <img id="rxRepImgOrig" src="" alt="Original retinal fundus photograph">
+              </div>
+              <figcaption class="rx-rep-fig-caption">
+                Original Fundus
+                <span class="rx-rep-fig-sub">Unmodified input photograph</span>
+              </figcaption>
+            </figure>
+            <figure class="rx-rep-fig">
+              <div class="rx-rep-fig-frame">
+                <img id="rxRepImgDrCam" src="" alt="DR Grad-CAM attention overlay">
+              </div>
+              <figcaption class="rx-rep-fig-caption">
+                DR Attention
+                <span id="rxRepDrCamSub" class="rx-rep-fig-sub">Grad-CAM · Predicted class</span>
+              </figcaption>
+            </figure>
+            <figure class="rx-rep-fig">
+              <div class="rx-rep-fig-frame">
+                <img id="rxRepImgDmeCam" src="" alt="DME Grad-CAM attention overlay">
+              </div>
+              <figcaption class="rx-rep-fig-caption">
+                DME Attention
+                <span class="rx-rep-fig-sub">Grad-CAM · Positive DME class</span>
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="rx-rep-scale-row">
+            <span class="rx-rep-scale-title">Activation Scale (JET)</span>
+            <span>Low</span>
+            <div class="rx-rep-scale-bar" aria-hidden="true"></div>
+            <span>High</span>
+          </div>
+
+          <p class="rx-rep-attr-note">
+            Generated using standard <strong>Grad-CAM</strong> targeting the final convolutional layer of EfficientNet-B3 (<code>backbone.conv_head</code>). DR attention targets the predicted DR class; DME attention targets the positive DME class regardless of final risk classification. Heatmaps indicate relative feature attribution only — they are not validated lesion segmentations and do not confirm specific retinal abnormalities.
+          </p>
+        </section>
+
+        <!-- 06 — Lesion Candidate Analysis -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">06</span>
+            <h3 class="rx-rep-sec-title">Lesion Candidate Analysis</h3>
+          </div>
+
+          <div class="rx-rep-lesion-layout">
+            <div>
+              <div id="rxRepLesionFrame" class="rx-rep-lesion-frame">
+                <img id="rxRepLesionBase" class="rx-rep-lesion-base" src="" alt="Retinal image with activation-derived candidate bounding boxes">
+                <img id="rxRepLesionHm" class="rx-rep-lesion-hm" src="" alt="">
+                <svg id="rxRepLesionSvg" class="rx-rep-lesion-svg" aria-hidden="true"></svg>
+              </div>
+              <div class="rx-rep-fig-caption" style="margin-top: 0.42rem;">
+                Candidate Region Overlay
+                <span class="rx-rep-fig-sub">Box color reflects peak relative activation: <span style="color:#DC2626;font-weight:700;">High ≥70%</span> · <span style="color:#D97706;font-weight:700;">Mod 48–69%</span> · <span style="color:#16A34A;font-weight:700;">Low &lt;48%</span> (not confirmed severity)</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="rx-rep-lesion-metrics">
+                <div>
+                  <div class="rx-rep-lesion-m-label">Estimated Candidates</div>
+                  <div id="rxRepLesionCount" class="rx-rep-lesion-m-val">--</div>
+                </div>
+                <div>
+                  <div class="rx-rep-lesion-m-label">Cumulative Area</div>
+                  <div class="rx-rep-lesion-m-val"><span id="rxRepLesionArea">--</span> <span class="rx-rep-lesion-m-unit">px²</span></div>
+                </div>
+                <div>
+                  <div class="rx-rep-lesion-m-label">Otsu Cutoff</div>
+                  <div id="rxRepLesionOtsu" class="rx-rep-lesion-m-val">--</div>
+                </div>
+              </div>
+
+              <div class="rx-rep-table-wrap">
+                <table class="rx-rep-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th class="rx-rep-th-num">Area (px²)</th>
+                      <th class="rx-rep-th-num">Peak Act.</th>
+                      <th>Est. Type (Unverified)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rxRepCandidatesTable"></tbody>
+                </table>
+              </div>
+
+              <p id="rxRepLesionMethod" class="rx-rep-method-note">
+                Extracted from multi-scale fused DR Grad-CAM++ (weights <code>[0.20, 0.30, 0.50]</code>) after 3.5% tissue-mask erosion, Otsu adaptive thresholding (floor <code>0.25</code>), and 8-neighbor connected-component filtering (<code>20 px²</code> to 15% of frame). Area values are measured in original image pixel coordinates. Peak activation reflects normalized attention intensity, not lesion detection confidence.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 07 — Model Specifications & Experimental Performance -->
+        <section class="rx-rep-section">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">07</span>
+            <h3 class="rx-rep-sec-title">Model Specifications &amp; Experimental Performance</h3>
+          </div>
+
+          <div class="rx-rep-spec-grid">
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Architecture</span>
+              <span class="rx-rep-spec-val">EfficientNet-B3 (Multi-Task)</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Task Heads</span>
+              <span class="rx-rep-spec-val">5-Class DR + Binary DME</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Checkpoint</span>
+              <span class="rx-rep-spec-val">best_model.pth (Epoch 9/10)</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Input Resolution</span>
+              <span class="rx-rep-spec-val">224 × 224 px (RGB)</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Preprocessing</span>
+              <span class="rx-rep-spec-val">Ben Graham + CLAHE (viz)</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Dataset Source</span>
+              <span class="rx-rep-spec-val">IDRiD-derived grading mirror</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Visual Attribution</span>
+              <span class="rx-rep-spec-val">Grad-CAM (conv_head)</span>
+            </div>
+            <div class="rx-rep-spec-row">
+              <span class="rx-rep-spec-key">Candidate Extraction</span>
+              <span class="rx-rep-spec-val">Multi-scale DR Grad-CAM++</span>
+            </div>
+          </div>
+
+          <div class="rx-rep-subhead">Recorded Holdout Evaluation Metrics</div>
+          <div class="rx-rep-table-wrap">
+            <table class="rx-rep-table">
+              <thead>
+                <tr>
+                  <th>Evaluation Set</th>
+                  <th class="rx-rep-th-num">DR Acc.</th>
+                  <th class="rx-rep-th-num">DR QWK</th>
+                  <th class="rx-rep-th-num">DME Acc.</th>
+                  <th class="rx-rep-th-num">DME F1</th>
+                  <th class="rx-rep-th-num">DME Prec.</th>
+                  <th class="rx-rep-th-num">DME Rec.</th>
+                  <th class="rx-rep-th-num">DME AUC</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Expanded 309-image test split</td>
+                  <td class="rx-rep-td-num">52.43%</td>
+                  <td class="rx-rep-td-num">0.6452</td>
+                  <td class="rx-rep-td-num">85.76%</td>
+                  <td class="rx-rep-td-num">0.8706</td>
+                  <td class="rx-rep-td-num">0.8916</td>
+                  <td class="rx-rep-td-num">0.8506</td>
+                  <td class="rx-rep-td-num">0.9244</td>
+                </tr>
+                <tr>
+                  <td>Original-size images only</td>
+                  <td colspan="7" style="color: #647082; font-style: italic;">Not separately evaluated in saved repository outputs.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="rx-rep-attr-note">
+            Source: <code>outputs/figures/training_metrics.json</code> (1,239 training image files split 85/15 into 1,053 train / 186 validation; evaluated on 309 test image files). Recorded metrics are affected by dataset duplication and correlated image variants; see Section 08.
+          </p>
+        </section>
+
+        <!-- 08 — Research Limitations & Disclaimer -->
+        <section class="rx-rep-section rx-rep-section--last">
+          <div class="rx-rep-sec-head">
+            <span class="rx-rep-sec-num">08</span>
+            <h3 class="rx-rep-sec-title">Research Limitations &amp; Disclaimer</h3>
+          </div>
+          <ol class="rx-rep-lim-list">
+            <li><strong>Dataset duplication and evaluation limits:</strong> The training and test directories contain multiple correlated image variants (1,239 train / 309 test files vs. fewer unique original photographs) and at least one verified exact train-test duplicate, with file-level rather than patient-level splitting. Reported 309-image metrics should not be treated as fully independent generalization estimates.</li>
+            <li><strong>No independent clinical validation:</strong> This model has not undergone prospective clinical trials, external multi-center validation, probability calibration, or regulatory clearance (FDA/CE/ISO medical device certification).</li>
+            <li><strong>Feature attribution limits:</strong> Grad-CAM maps depict coarse spatial correlations with the model's final convolutional activations. They do not prove causal reasoning and are not validated against expert pixel-level lesion annotations.</li>
+            <li><strong>Candidate localization limits:</strong> Activation-derived bounding boxes, counts, areas, and heuristic RGB/HSV/LAB morphological labels are mathematical approximations from Grad-CAM++ maps rather than clinically confirmed hemorrhages, exudates, or microaneurysms.</li>
+            <li><strong>Clinical verification required:</strong> All diagnostic, referral, imaging, and treatment decisions remain strictly the responsibility of a qualified ophthalmologist or healthcare clinician.</li>
+          </ol>
+        </section>
+
+        <!-- Document Footer -->
+        <footer class="rx-rep-doc-footer">
+          <div>
+            Analysis ID: <span id="rxRepAuditAnalysisId">--</span> · <span id="rxRepFooterTimestamp">--</span>
+          </div>
+          <div class="rx-rep-doc-footer-brand">RetinaXAI Research Platform</div>
+        </footer>
+
+      </article>
+
+    </main>
+
+    <!-- Minimal Shared App Footer (hidden on print) -->
+    <footer class="rx-res-footer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.5l7.5 3v6c0 4.9-3.2 8.9-7.5 10-4.3-1.1-7.5-5.1-7.5-10v-6L12 2.5z"/>
+        <path d="m8.8 12.2 2.2 2.2 4.2-4.4"/>
+      </svg>
+      <span>For research use only · Model predictions are not a clinical diagnosis.</span>
+    </footer>
+
+  </div>
+
+  <!-- Shared Model Information Modal -->
+  <div id="rxModelInfoModal" class="rx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rxModelInfoTitle" aria-hidden="true">
+    <div class="rx-modal">
+      <div class="rx-modal-header">
+        <h2 id="rxModelInfoTitle" class="rx-modal-title">Model Information</h2>
+        <button type="button" id="rxModelInfoClose" class="rx-modal-close" aria-label="Close model information">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="rx-modal-body">
+        <p>
+          RetinaXAI uses a shared multi-task convolutional neural network for joint 5-class Diabetic Retinopathy (DR) severity grading and binary Diabetic Macular Edema (DME) risk assessment from single-field fundus photographs.
+        </p>
+        <div class="rx-modal-grid">
+          <div class="rx-modal-stat">
+            <div class="rx-modal-stat-label">Architecture</div>
+            <div id="rxModalModel" class="rx-modal-stat-value">MultiTaskEfficientNet-B3</div>
+          </div>
+          <div class="rx-modal-stat">
+            <div class="rx-modal-stat-label">Runtime Device</div>
+            <div id="rxModalDevice" class="rx-modal-stat-value">Checking...</div>
+          </div>
+          <div class="rx-modal-stat">
+            <div class="rx-modal-stat-label">Checkpoint Status</div>
+            <div id="rxModalCheckpoint" class="rx-modal-stat-value">Checking...</div>
+          </div>
+          <div class="rx-modal-stat">
+            <div class="rx-modal-stat-label">Grad-CAM Target Layer</div>
+            <div class="rx-modal-stat-value">backbone.conv_head</div>
+          </div>
+        </div>
+        <p style="font-size: 0.8rem; color: var(--rx-u-subtle);">
+          Activation maps represent relative model attribution using Grad-CAM and do not confirm specific retinal lesions or clinical diagnoses.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/js/analysis-state.js"></script>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/pages/report.js"></script>
+</body>
+</html>

@@ -1,0 +1,769 @@
+/**
+ * RetinaXAI — Explainability: Lesion Candidates Section Stylesheet
+ * Strictly scoped to .rx-lc-* / #rxPanelLesions so Model Attention and other
+ * pages remain completely unaffected.
+ */
+
+.rx-lc-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: clamp(1rem, 2.2vw, 1.6rem);
+  align-items: stretch;
+}
+
+/* ==========================================================================
+   Left Column — Persistent Candidate Region Viewer (Dark Charcoal)
+   ========================================================================== */
+.rx-lc-viewer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  min-height: clamp(430px, 57vh, 535px);
+  border-radius: 16px;
+  background-color: #000000;
+  overflow: hidden;
+  color: #F8FAFC;
+  box-shadow: 0 12px 30px rgba(10, 14, 20, 0.14);
+}
+
+.rx-lc-viewer:fullscreen {
+  border-radius: 0;
+  min-height: 100vh;
+}
+
+.rx-lc-top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem 0.35rem;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+.rx-lc-heading-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.94);
+  letter-spacing: -0.01em;
+}
+
+/* Interactive Pan/Zoom Stage */
+.rx-lc-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0.35rem 0.65rem;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.rx-lc-stage.is-zoomed {
+  cursor: grab;
+}
+
+.rx-lc-stage.is-panning {
+  cursor: grabbing;
+}
+
+/* Unified media frame (image + heatmap + SVG boxes share exact aspect ratio & transform) */
+.rx-lc-media {
+  position: relative;
+  max-width: 100%;
+  max-height: clamp(330px, 47vh, 450px);
+  width: auto;
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.rx-lc-viewer:fullscreen .rx-lc-media {
+  max-height: 78vh;
+}
+
+.rx-lc-stage.is-panning .rx-lc-media {
+  transition: none;
+}
+
+.rx-lc-base-img,
+.rx-lc-heatmap-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.rx-lc-heatmap-img {
+  mix-blend-mode: screen;
+  transition: opacity 0.14s ease;
+}
+
+.rx-lc-heatmap-img.is-hidden {
+  opacity: 0 !important;
+  visibility: hidden;
+}
+
+/* Interactive SVG Bounding Box Overlay */
+.rx-lc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  overflow: visible;
+}
+
+.rx-lc-svg.is-hidden {
+  display: none;
+}
+
+.rx-lc-box-group {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.2s ease;
+}
+
+.rx-lc-box-rect {
+  fill: var(--lc-box-fill, rgba(228, 63, 49, 0.08));
+  stroke: var(--lc-box-stroke, #FFFFFF);
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.18s ease, stroke-width 0.18s ease, fill 0.18s ease;
+}
+
+.rx-lc-box-group:hover .rx-lc-box-rect,
+.rx-lc-box-group:focus-visible .rx-lc-box-rect {
+  stroke: var(--lc-box-stroke, #FF8A7A);
+  stroke-width: 3;
+  fill: var(--lc-box-fill-hover, rgba(228, 63, 49, 0.16));
+}
+
+.rx-lc-box-group.is-selected .rx-lc-box-rect {
+  stroke: var(--lc-box-stroke, #E43F31);
+  stroke-width: 3.5;
+  fill: var(--lc-box-fill-hover, rgba(228, 63, 49, 0.16));
+  filter: drop-shadow(0 0 7px var(--lc-box-stroke, rgba(228, 63, 49, 0.65)));
+}
+
+.rx-lc-box-group.is-dimmed {
+  opacity: 0.34;
+}
+
+.rx-lc-box-group.is-dimmed:hover {
+  opacity: 0.88;
+}
+
+.rx-lc-box-label-bg {
+  fill: var(--lc-badge-bg, rgba(12, 15, 20, 0.9));
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 1.1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rx-lc-box-group.is-selected .rx-lc-box-label-bg {
+  fill: var(--lc-badge-bg, #E43F31);
+  stroke: #FFFFFF;
+  stroke-width: 1.8;
+}
+
+/* Severity / Activation-Intensity Legend (compact inline row) */
+.rx-lc-sev-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  font-size: 0.72rem;
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.rx-lc-sev-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  white-space: nowrap;
+}
+
+.rx-lc-sev-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rx-lc-sev-dot--high { background-color: #EF4444; }
+.rx-lc-sev-dot--mod  { background-color: #F59E0B; }
+.rx-lc-sev-dot--low  { background-color: #22C55E; }
+
+.rx-lc-sev-note {
+  color: rgba(148, 163, 184, 0.85);
+  font-style: italic;
+}
+
+.rx-lc-row-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rx-lc-box-label-text {
+  fill: #FFFFFF;
+  font-family: var(--rx-font-mono);
+  font-weight: 700;
+  pointer-events: none;
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+
+/* Bottom Controls Bar inside Viewer */
+.rx-lc-bottom {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem 0.7rem;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+.rx-lc-overlay-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.2rem;
+  font-size: 0.78rem;
+  color: rgba(241, 245, 249, 0.92);
+}
+
+.rx-lc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rx-lc-check input[type="checkbox"] {
+  accent-color: #E43F31;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.rx-lc-opacity-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1 1 180px;
+  min-width: 160px;
+  transition: opacity 0.16s ease;
+}
+
+.rx-lc-opacity-group.is-disabled {
+  opacity: 0.42;
+}
+
+.rx-lc-opacity-label {
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.9);
+  white-space: nowrap;
+}
+
+.rx-lc-range {
+  flex: 1 1 auto;
+  min-width: 72px;
+  height: 5px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #E43F31 0%,
+    #E43F31 var(--rx-lc-pct, 50%),
+    rgba(255, 255, 255, 0.24) var(--rx-lc-pct, 50%),
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.rx-lc-range:disabled {
+  cursor: not-allowed;
+}
+
+.rx-lc-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid #E43F31;
+  cursor: pointer;
+}
+
+.rx-lc-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 2px solid #E43F31;
+  cursor: pointer;
+}
+
+.rx-lc-opacity-val {
+  font-family: var(--rx-font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rx-lc-modes-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* ==========================================================================
+   Right Column — Dynamic Panel (Candidate Analysis | Selected Candidate)
+   ========================================================================== */
+.rx-lc-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 16px;
+  border: 1px solid #E4E9F0;
+  background-color: rgba(255, 255, 255, 0.92);
+  padding: 1.1rem 1.25rem;
+  overflow: hidden;
+}
+
+.rx-lc-state {
+  display: none;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.rx-lc-state.is-active {
+  display: flex;
+  animation: rx-lc-fade 0.2s ease both;
+}
+
+@keyframes rx-lc-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rx-lc-panel-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--rx-u-ink, #11151B);
+  margin-bottom: 0.85rem;
+}
+
+/* Horizontal Summary Metrics (NO separate metric cards) */
+.rx-lc-summary-row {
+  display: grid;
+  grid-template-columns: 1fr 1px 1.25fr;
+  align-items: center;
+  gap: 1.1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 0.95rem;
+  border-bottom: 1px solid #E4E9F0;
+}
+
+.rx-lc-summary-div {
+  width: 1px;
+  height: 44px;
+  background-color: #E4E9F0;
+}
+
+.rx-lc-metric-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #647082;
+  margin-bottom: 0.18rem;
+}
+
+.rx-lc-metric-val {
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--rx-u-ink, #11151B);
+  font-variant-numeric: tabular-nums;
+}
+
+.rx-lc-metric-val--coral {
+  color: var(--rx-u-coral, #E43F31);
+}
+
+.rx-lc-metric-unit {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #5C6573;
+  margin-left: 0.15rem;
+}
+
+/* Candidate Register Header & Optional Filter */
+.rx-lc-reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.rx-lc-reg-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-lc-reg-sub {
+  font-size: 0.72rem;
+  color: #647082;
+  font-weight: 500;
+}
+
+.rx-lc-filter {
+  display: none;
+  padding: 0.34rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #D9DFE7;
+  background-color: #FFFFFF;
+  color: var(--rx-u-ink, #11151B);
+  font-family: var(--rx-font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rx-lc-filter.is-visible {
+  display: inline-block;
+}
+
+/* Compact Scrollable Candidate Table */
+.rx-lc-table-wrap {
+  flex: 1 1 auto;
+  max-height: 290px;
+  overflow-y: auto;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid #E4E9F0;
+}
+
+.rx-lc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+.rx-lc-table th {
+  position: sticky;
+  top: 0;
+  background-color: #FFFFFF;
+  padding: 0.42rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #647082;
+  border-bottom: 1px solid #E4E9F0;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.rx-lc-table td {
+  padding: 0.56rem 0.45rem;
+  border-bottom: 1px solid #F1F4F8;
+  color: #2A323D;
+  vertical-align: middle;
+}
+
+.rx-lc-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.rx-lc-table tbody tr:hover {
+  background-color: #F6F8FB;
+}
+
+.rx-lc-table tbody tr.is-selected {
+  background-color: #FDECEB;
+}
+
+.rx-lc-table tbody tr.is-selected td:first-child {
+  color: #C8281D;
+}
+
+.rx-lc-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rx-lc-td-num {
+  font-family: var(--rx-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rx-lc-td-act {
+  font-family: var(--rx-font-mono);
+  font-weight: 700;
+  color: var(--rx-u-coral, #E43F31);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rx-lc-th-right {
+  text-align: right;
+}
+
+.rx-lc-zero {
+  padding: 1.4rem 0.75rem;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #647082;
+}
+
+/* Accordion (Detection Methodology & Technical Details) */
+.rx-lc-accordion {
+  border-top: 1px solid #E4E9F0;
+  padding-top: 0.65rem;
+  margin-top: auto;
+}
+
+.rx-lc-acc-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+  border: none;
+  background: transparent;
+  color: var(--rx-u-ink, #11151B);
+  font-family: var(--rx-font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+
+.rx-lc-acc-btn:hover {
+  color: var(--rx-u-coral, #E43F31);
+}
+
+.rx-lc-acc-chevron {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rx-lc-acc-btn[aria-expanded="true"] .rx-lc-acc-chevron {
+  transform: rotate(180deg);
+}
+
+.rx-lc-acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.rx-lc-acc-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.rx-lc-acc-inner {
+  overflow: hidden;
+}
+
+.rx-lc-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  padding: 0.65rem 0 0.2rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #4A5463;
+}
+
+.rx-lc-kv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rx-lc-kv-key {
+  color: #647082;
+  font-weight: 500;
+}
+
+.rx-lc-kv-val {
+  color: var(--rx-u-ink, #11151B);
+  font-family: var(--rx-font-mono);
+  font-weight: 600;
+  text-align: right;
+}
+
+/* ==========================================================================
+   Selected Candidate State
+   ========================================================================== */
+.rx-lc-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  padding: 0.34rem 0.78rem;
+  border-radius: 999px;
+  border: none;
+  background-color: #EEF1F6;
+  color: #39424E;
+  font-family: var(--rx-font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 0.75rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rx-lc-back-btn:hover {
+  background-color: #E2E7EF;
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-lc-sel-title {
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.1;
+  color: var(--rx-u-ink, #11151B);
+}
+
+.rx-lc-sel-sub {
+  font-size: 0.84rem;
+  color: #647082;
+  margin-top: 0.22rem;
+}
+
+.rx-lc-sel-est {
+  font-size: 0.76rem;
+  color: #5C6573;
+  margin-top: 0.18rem;
+  margin-bottom: 0.85rem;
+}
+
+.rx-lc-detail-block {
+  padding: 0.78rem 0;
+  border-top: 1px solid #E4E9F0;
+}
+
+.rx-lc-detail-heading {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--rx-u-ink, #11151B);
+  margin-bottom: 0.28rem;
+}
+
+.rx-lc-detail-text {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #4A5463;
+}
+
+/* ==========================================================================
+   Responsive Design
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .rx-lc-workspace {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .rx-lc-viewer {
+    min-height: 360px;
+  }
+
+  .rx-lc-table-wrap {
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 680px) {
+  .rx-lc-summary-row {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .rx-lc-summary-div {
+    display: none;
+  }
+
+  .rx-lc-overlay-bar {
+    gap: 0.6rem 0.9rem;
+  }
+}
+
+/* Short Desktop / Laptop fit (e.g. 1280x720) */
+@media (max-height: 760px) and (min-width: 1025px) {
+  .rx-lc-viewer {
+    min-height: 340px;
+  }
+
+  .rx-lc-media {
+    max-height: 34vh;
+  }
+
+  .rx-lc-panel {
+    padding: 0.85rem 1.05rem;
+  }
+
+  .rx-lc-table-wrap {
+    max-height: 165px;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .rx-lc-media,
+  .rx-lc-state,
+  .rx-lc-acc-panel,
+  .rx-lc-acc-chevron,
+  .rx-lc-box-rect,
+  .rx-lc-box-group {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -27,7 +27,7 @@ import cv2
 import numpy as np
 import pandas as pd
 import torch
-from flask import Flask, jsonify, request, send_file, send_from_directory
+from flask import Flask, Response, jsonify, request, send_file, send_from_directory, stream_with_context
 from PIL import Image
 
 from src.dataset import get_transforms
@@ -126,13 +126,42 @@ def encode_image_to_base64(img_rgb: np.ndarray, format: str = "JPEG", quality: i
 
 
 # --------------------------------------------------------------------------
-# API Routes
+# Page Routes (Multi-Page Medical AI Platform)
 # --------------------------------------------------------------------------
 
 @app.route("/")
 def index():
-    """Serve main medical imaging workstation UI."""
+    """Serve Home overview UI."""
     return send_from_directory("web", "index.html")
+
+
+@app.route("/workspace")
+def workspace():
+    """Serve Retinal Analysis Workspace UI."""
+    return send_from_directory("web", "workspace.html")
+
+
+@app.route("/explainability")
+def explainability():
+    """Serve Visual Explainability (Grad-CAM) UI."""
+    return send_from_directory("web", "explainability.html")
+
+
+@app.route("/lesions")
+def lesions():
+    """Serve Lesion Candidate Analysis UI."""
+    return send_from_directory("web", "lesions.html")
+
+
+@app.route("/report")
+def report():
+    """Serve Structured Clinical Report UI."""
+    return send_from_directory("web", "report.html")
+
+
+# --------------------------------------------------------------------------
+# API Routes
+# --------------------------------------------------------------------------
 
 
 @app.route("/api/status", methods=["GET"])
@@ -196,57 +225,26 @@ def get_sample_image(filename: str):
     return send_file(str(img_path), mimetype="image/jpeg")
 
 
-@app.route("/api/analyze", methods=["POST"])
-def analyze_image():
-    """Execute complete multi-task clinical inference and explainability suite."""
-    if MODEL is None or GRADCAM_ENGINE is None:
-        init_model()
+def _run_analysis_events(
+    original_rgb: np.ndarray,
+    case_id: str,
+    gt_info: Optional[Dict[str, Any]],
+    triage_policy: str,
+):
+    """Execute the existing multi-task pipeline, yielding real stage events.
 
-    original_rgb: Optional[np.ndarray] = None
-    case_id = "Uploaded_Scan"
-    gt_info = None
-
-    # Handle sample ID selection or direct file upload
-    if request.is_json:
-        data = request.get_json()
-        sample_file = data.get("sample_file") or data.get("filename")
-        if sample_file:
-            safe_name = Path(sample_file).name
-            img_path = TEST_IMAGES_DIR / safe_name
-            if not img_path.exists():
-                return jsonify({"error": f"Sample image {safe_name} not found"}), 404
-            bgr = cv2.imread(str(img_path))
-            if bgr is None:
-                return jsonify({"error": "Failed to decode sample image"}), 400
-            original_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-            case_id = Path(safe_name).stem
-            gt_info = GT_LABELS.get(case_id)
-            triage_policy = data.get("triage_policy", "screening")
-        else:
-            return jsonify({"error": "No image or sample_file specified"}), 400
-    elif "file" in request.files:
-        uploaded_file = request.files["file"]
-        if uploaded_file.filename == "":
-            return jsonify({"error": "Empty filename"}), 400
-        file_bytes = uploaded_file.read()
-        nparr = np.frombuffer(file_bytes, np.uint8)
-        bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        if bgr is None:
-            return jsonify({"error": "Uploaded file is not a valid image"}), 400
-        original_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        case_id = Path(uploaded_file.filename).stem or "Uploaded_Scan"
-        triage_policy = request.form.get("triage_policy", "screening")
-    else:
-        return jsonify({"error": "No image payload provided"}), 400
-
+    Leaves model architecture, preprocessing, thresholds, and output payload
+    completely unchanged.
+    """
     orig_h, orig_w = original_rgb.shape[:2]
 
-    # Validate Fundus optical chromatic signature
+    # Stage 1: Validate Fundus optical chromatic signature
+    yield {"type": "stage", "stage": "validate", "status": "processing"}
     is_valid_fundus, validation_msg = validate_fundus_image(original_rgb)
 
     if not is_valid_fundus:
         raw_b64 = encode_image_to_base64(original_rgb, quality=85)
-        return jsonify({
+        invalid_payload = {
             "case_id": case_id,
             "status": "invalid_image",
             "image_metadata": {
@@ -299,9 +297,15 @@ def analyze_image():
                 "fused_cam_heatmap": raw_b64,
                 "lesion_detections": raw_b64,
             },
-        })
+        }
+        yield {"type": "stage", "stage": "validate", "status": "complete"}
+        yield {"type": "result", "data": invalid_payload}
+        return
 
-    # Preprocessing
+    yield {"type": "stage", "stage": "validate", "status": "complete"}
+
+    # Stage 2: Preprocessing (Ben Graham + CLAHE)
+    yield {"type": "stage", "stage": "preprocess", "status": "processing"}
     processed_rgb = preprocess_fundus_image(
         original_rgb,
         target_size=(224, 224),
@@ -311,11 +315,12 @@ def analyze_image():
     clahe_resized = cv2.resize(clahe_rgb, (orig_w, orig_h))
     ben_graham_rgb = ben_graham_preprocessing(original_rgb)
     ben_graham_resized = cv2.resize(ben_graham_rgb, (orig_w, orig_h))
-
-    # PyTorch Model Forward Pass
     transform = get_transforms("val", img_size=224)
     input_tensor = transform(processed_rgb).unsqueeze(0).to(DEVICE)
+    yield {"type": "stage", "stage": "preprocess", "status": "complete"}
 
+    # Stage 3: Multi-task PyTorch Model Forward Pass & Triage
+    yield {"type": "stage", "stage": "inference", "status": "processing"}
     with torch.no_grad():
         outputs = MODEL(input_tensor)
         dr_probs = torch.softmax(outputs["dr_logits"], dim=1).cpu().numpy()[0]
@@ -340,7 +345,6 @@ def analyze_image():
     pred_dme = 1 if dme_prob >= dme_threshold else 0
     dme_conf = dme_prob if pred_dme == 1 else (1.0 - dme_prob)
 
-    # Clinical Decision Engine Assessment
     assessment = get_clinical_assessment(
         dr_grade=pred_dr,
         dr_confidence=dr_conf,
@@ -348,8 +352,10 @@ def analyze_image():
         dme_confidence=dme_conf,
         referral_risk=p_any_dr,
     )
+    yield {"type": "stage", "stage": "inference", "status": "complete"}
 
-    # Extract accurate illuminated retinal tissue mask (excludes black margin and camera border artifacts)
+    # Stage 4: Grad-CAM visual explanations & activation-derived lesion candidates
+    yield {"type": "stage", "stage": "explain", "status": "processing"}
     tissue_mask = extract_retina_tissue_mask(original_rgb, margin_erode_pct=0.035)
 
     # 1. Standard Grad-CAM (DR & DME)
@@ -360,7 +366,6 @@ def analyze_image():
         dme_class=1,
     )
 
-    # Mask Grad-CAM overlays outside the illuminated retinal tissue
     dr_overlay = cam_results["dr_overlay"]
     dme_overlay = cam_results["dme_overlay"]
     dr_overlay[tissue_mask == 0] = original_rgb[tissue_mask == 0]
@@ -376,7 +381,6 @@ def analyze_image():
         layer_weights=[0.20, 0.30, 0.50],
     )
 
-    # Mask CAM outside retinal tissue
     fused_cam_masked = fused_cam.copy()
     fused_cam_masked[tissue_mask == 0] = 0.0
 
@@ -394,7 +398,6 @@ def analyze_image():
     num_detected = localization_results["num_lesions"]
     thresh_val = localization_results["threshold_value"]
 
-    # Render color-coded bounding box overlay strictly inside illuminated retinal tissue
     bbox_overlay = overlay_lesion_detections(
         rgb_image=original_rgb,
         lesion_candidates=detected_lesions,
@@ -403,19 +406,16 @@ def analyze_image():
         alpha=0.30,
     )
 
-    # Build Grad-CAM JET heatmap only
     fused_cam_uint8 = np.uint8(255 * np.clip(fused_cam_masked, 0.0, 1.0))
     heatmap_bgr = cv2.applyColorMap(fused_cam_uint8, cv2.COLORMAP_JET)
     heatmap_rgb = cv2.cvtColor(heatmap_bgr, cv2.COLOR_BGR2RGB)
     heatmap_rgb[tissue_mask == 0] = [0, 0, 0]
 
-    # Compute lesion taxonomy summary counts
     type_counts: Dict[str, int] = {}
     for c in detected_lesions:
         t_name = c.get("name", "Lesion")
         type_counts[t_name] = type_counts.get(t_name, 0) + 1
 
-    # Convert images to base64 for immediate front-end rendering
     images_payload = {
         "original": encode_image_to_base64(original_rgb, quality=85),
         "clahe": encode_image_to_base64(clahe_resized, quality=85),
@@ -426,7 +426,6 @@ def analyze_image():
         "lesion_detections": encode_image_to_base64(bbox_overlay, quality=85),
     }
 
-    # Format probability distribution
     dr_distribution = [
         {"grade": i, "label": DR_CLASSES[i], "probability": round(float(dr_probs[i]) * 100, 2)}
         for i in range(5)
@@ -469,8 +468,82 @@ def analyze_image():
         },
         "images": images_payload,
     }
+    yield {"type": "stage", "stage": "explain", "status": "complete"}
+    yield {"type": "result", "data": response_data}
 
-    return jsonify(response_data)
+
+@app.route("/api/analyze", methods=["POST"])
+def analyze_image():
+    """Execute complete multi-task clinical inference and explainability suite.
+
+    Default response contract (application/json) is unchanged. When the client
+    passes header ``X-RetinaXAI-Stream: 1``, emits newline-delimited JSON
+    (NDJSON) events reporting actual backend stage completions before the final
+    result payload.
+    """
+    if MODEL is None or GRADCAM_ENGINE is None:
+        init_model()
+
+    original_rgb: Optional[np.ndarray] = None
+    case_id = "Uploaded_Scan"
+    gt_info = None
+
+    # Handle sample ID selection or direct file upload
+    if request.is_json:
+        data = request.get_json()
+        sample_file = data.get("sample_file") or data.get("filename")
+        if sample_file:
+            safe_name = Path(sample_file).name
+            img_path = TEST_IMAGES_DIR / safe_name
+            if not img_path.exists():
+                return jsonify({"error": f"Sample image {safe_name} not found"}), 404
+            bgr = cv2.imread(str(img_path))
+            if bgr is None:
+                return jsonify({"error": "Failed to decode sample image"}), 400
+            original_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            case_id = Path(safe_name).stem
+            gt_info = GT_LABELS.get(case_id)
+            triage_policy = data.get("triage_policy", "screening")
+        else:
+            return jsonify({"error": "No image or sample_file specified"}), 400
+    elif "file" in request.files:
+        uploaded_file = request.files["file"]
+        if uploaded_file.filename == "":
+            return jsonify({"error": "Empty filename"}), 400
+        file_bytes = uploaded_file.read()
+        nparr = np.frombuffer(file_bytes, np.uint8)
+        bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            return jsonify({"error": "Uploaded file is not a valid image"}), 400
+        original_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        case_id = Path(uploaded_file.filename).stem or "Uploaded_Scan"
+        triage_policy = request.form.get("triage_policy", "screening")
+    else:
+        return jsonify({"error": "No image payload provided"}), 400
+
+    wants_stream = request.headers.get("X-RetinaXAI-Stream") == "1"
+    if wants_stream:
+        def generate():
+            try:
+                for event in _run_analysis_events(original_rgb, case_id, gt_info, triage_policy):
+                    yield json.dumps(event) + "\n"
+            except Exception as exc:
+                yield json.dumps({"type": "error", "error": str(exc)}) + "\n"
+
+        return Response(
+            stream_with_context(generate()),
+            mimetype="application/x-ndjson",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    final_payload: Optional[Dict[str, Any]] = None
+    for event in _run_analysis_events(original_rgb, case_id, gt_info, triage_policy):
+        if event["type"] == "result":
+            final_payload = event["data"]
+    return jsonify(final_payload)
 
 
 if __name__ == "__main__":
